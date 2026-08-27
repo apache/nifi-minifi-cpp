@@ -52,6 +52,8 @@ class SiteToSiteProvenanceReportingTask : public ReportingTaskBase {
       RemoteProcessGroupPort::portUUID,
       RemoteProcessGroupPort::idleTimeout});
 
+  static constexpr bool SupportsDynamicProperties = false;
+
   static std::string getJsonReport(const std::vector<std::shared_ptr<provenance::ProvenanceEventRecord>> &records);
 
   void onSchedule(ReportingTaskContext& context) override;

@@ -24,6 +24,37 @@ class Configure;
 
 namespace org::apache::nifi::minifi::core::reporting {
 
+// Read-only snapshot of the current flow's structure, exposed to reporting tasks so
+// they can describe the flow's topology to external systems (lineage/metadata catalogs,
+// monitoring back-ends, etc.). Nested process groups are flattened; only the root
+// group's ports are included. Endpoints on Connection are UUIDs of processors or ports.
+struct FlowTopology {
+  struct Processor {
+    utils::Identifier uuid;
+    std::string name;
+    std::string type;   // short class name (e.g. "PutS3Object"), matches how the flow config references it
+  };
+  struct Port {
+    utils::Identifier uuid;
+    std::string name;
+    bool is_input;  // false => output port
+  };
+  struct Connection {
+    utils::Identifier uuid;
+    std::string name;
+    utils::Identifier source_uuid;
+    utils::Identifier destination_uuid;
+    std::vector<std::string> relationships;
+  };
+
+  utils::Identifier root_group_uuid;
+  std::string root_group_name;
+  std::vector<Processor> processors;
+  std::vector<Port> input_ports;
+  std::vector<Port> output_ports;
+  std::vector<Connection> connections;
+};
+
 class ReportingTaskContext {
  public:
   virtual ~ReportingTaskContext() = default;
@@ -52,6 +83,12 @@ class ReportingTaskContext {
 
   [[nodiscard]]
   virtual uint8_t getMaxConcurrentTasks() const = 0;
+
+  // Returns a snapshot of the current flow structure. The snapshot is a value type
+  // owned by the caller; the reporting task may hold on to it across trigger calls
+  // but must ask for a fresh one to see flow changes.
+  [[nodiscard]]
+  virtual FlowTopology getFlowTopology() const = 0;
 
   virtual void yield() = 0;
 
