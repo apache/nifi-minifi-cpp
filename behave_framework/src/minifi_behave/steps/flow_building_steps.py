@@ -662,14 +662,16 @@ def nifi_receive_from_reporting_task(context: MinifiTestContext, nifi_port_name:
     context.containers["nifi"].flow_definition.add_input_port(port_id, nifi_port_name)
 
 
-@given("a ReportLineageToAtlas reporting task with the name \"{name}\"")
+@given('a ReportLineageToAtlas reporting task with the name "{name}"')
 def add_report_lineage_to_atlas_reporting_task(context: MinifiTestContext, name: str):
     flow_definition = context.get_or_create_default_minifi_container().flow_definition
     flow_definition.add_reporting_task(ReportingTask("ReportLineageToAtlas", name))
 
 
 @step('the "{property_name}" property of the "{reporting_task_name}" reporting task is set to "{property_value}"')
-def set_property_of_reporting_task(context: MinifiTestContext, property_name: str, reporting_task_name: str, property_value: str):
+def set_property_of_reporting_task(
+    context: MinifiTestContext, property_name: str, reporting_task_name: str, property_value: str
+):
     flow_definition = context.get_or_create_default_minifi_container().flow_definition
     reporting_task = flow_definition.get_reporting_task(reporting_task_name)
     if reporting_task is None:
