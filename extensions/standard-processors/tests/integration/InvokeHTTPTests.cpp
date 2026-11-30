@@ -7,6 +7,7 @@
 #include <unordered_map>
 #include "unit/TestBase.h"
 #include "unit/Catch.h"
+#include "catch2/generators/catch_generators.hpp"
 #include "core/Core.h"
 #include "http/HTTPClient.h"
 #include "InvokeHTTP.h"
@@ -413,6 +414,90 @@ TEST_CASE("InvokeHTTP: invalid characters are removed from outgoing HTTP headers
   CHECK(controller.plan->getContent(result.at(InvokeHTTP::Success)[0]) == test_content);
   auto headers = http_server.getHeaders();
   CHECK(headers.at(std::string{InvokeHTTP::STATUS_MESSAGE}) == test_attr_value_out);
+}
+
+class StatusCodeHandler : public CivetHandler {
+ public:
+  bool handlePost(CivetServer*, struct mg_connection* conn) override {
+    mg_printf(conn, "HTTP/1.1 %d Status\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", status_code.load());
+    return true;
+  }
+
+  std::atomic<int> status_code{200};
+};
+
+class StatusCodeServer {
+ public:
+  StatusCodeServer() : server_("0", "/status", &handler_) {}
+
+  [[nodiscard]] std::string url() { return "http://127.0.0.1:" + std::to_string(server_.getListeningPorts().at(0)) + "/status"; }
+  void setStatusCode(const int status_code) { handler_.status_code = status_code; }
+
+ private:
+  StatusCodeHandler handler_;
+  TestServer server_;
+};
+
+TEST_CASE("InvokeHTTP Yield On Relationships") {
+  using processors::InvokeHTTP;
+  test::SingleProcessorTestController test_controller{minifi::test::utils::make_processor<InvokeHTTP>("InvokeHTTP")};
+  auto invoke_http = test_controller.getProcessor();
+  invoke_http->setPenalizationPeriod(0ms);
+
+  const std::string yield_on_relationships = GENERATE("", "failure", "failure, no retry", "failure,no retry,retry", "retry");
+  static constexpr int CONNECTION_ERROR = 0;
+  const auto [status_code, relationship] = GENERATE(
+      std::make_tuple(CONNECTION_ERROR, InvokeHTTP::RelFailure),
+      std::make_tuple(404, InvokeHTTP::RelNoRetry),
+      std::make_tuple(503, InvokeHTTP::RelRetry));
+
+  std::optional<StatusCodeServer> server;
+  server.emplace();
+  const auto url = server->url();
+  if (status_code == CONNECTION_ERROR) {
+    server.reset();
+  } else {
+    server->setStatusCode(status_code);
+  }
+
+  REQUIRE(invoke_http->setProperty(InvokeHTTP::Method.name, "POST"));
+  REQUIRE(invoke_http->setProperty(InvokeHTTP::URL.name, url));
+  REQUIRE(invoke_http->setProperty(InvokeHTTP::YieldOnRelationships.name, yield_on_relationships));
+
+  const auto result = test_controller.trigger("data");
+  CHECK(result.at(relationship).size() == 1);
+  const auto expected_relationships = minifi::utils::string::splitAndTrimRemovingEmpty(yield_on_relationships, ",");
+  CHECK(invoke_http->isYield() == std::ranges::contains(expected_relationships, std::string{relationship.name}));
+}
+
+TEST_CASE("InvokeHTTP Yield On Relationships parsing") {
+  using processors::invoke_http::parseYieldOnRelationships;
+  using processors::InvokeHTTP;
+  CHECK(parseYieldOnRelationships("") == std::vector<core::Relationship>{});
+  CHECK(parseYieldOnRelationships(" failure ,retry") == std::vector<core::Relationship>{InvokeHTTP::RelFailure, InvokeHTTP::RelRetry});
+  CHECK(parseYieldOnRelationships("no retry") == std::vector<core::Relationship>{InvokeHTTP::RelNoRetry});
+  CHECK(parseYieldOnRelationships("Failure,NO RETRY") == std::vector<core::Relationship>{InvokeHTTP::RelFailure, InvokeHTTP::RelNoRetry});
+  CHECK_FALSE(parseYieldOnRelationships("success"));
+  CHECK_FALSE(parseYieldOnRelationships("response"));
+  CHECK_FALSE(parseYieldOnRelationships("failure,bogus"));
+
+  test::SingleProcessorTestController test_controller{minifi::test::utils::make_processor<InvokeHTTP>("InvokeHTTP")};
+  CHECK_FALSE(test_controller.getProcessor()->setProperty(InvokeHTTP::YieldOnRelationships.name, "success"));
+}
+
+TEST_CASE("InvokeHTTP does not yield by default") {
+  using processors::InvokeHTTP;
+  test::SingleProcessorTestController test_controller{minifi::test::utils::make_processor<InvokeHTTP>("InvokeHTTP")};
+  auto invoke_http = test_controller.getProcessor();
+  invoke_http->setPenalizationPeriod(0ms);
+  StatusCodeServer server;
+  server.setStatusCode(503);
+  REQUIRE(invoke_http->setProperty(InvokeHTTP::Method.name, "POST"));
+  REQUIRE(invoke_http->setProperty(InvokeHTTP::URL.name, server.url()));
+
+  const auto result = test_controller.trigger("data");
+  CHECK(result.at(InvokeHTTP::RelRetry).size() == 1);
+  CHECK_FALSE(invoke_http->isYield());
 }
 
 }  // namespace org::apache::nifi::minifi::test
