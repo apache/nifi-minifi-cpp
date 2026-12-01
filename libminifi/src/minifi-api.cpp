@@ -36,9 +36,6 @@ using minifi::utils::minifiStringView;
 using minifi::utils::toRawFlowFile;
 using minifi::utils::processContextOf;
 using minifi::utils::processSessionOf;
-using minifi::utils::toCProcessorContext;
-using minifi::utils::toCScheduleContext;
-using minifi::utils::toCTriggerContext;
 
 namespace {
 
@@ -438,64 +435,64 @@ bool minifi_logger_should_log(minifi_logger* logger, minifi_log_level level) {
   return (*toCpp(logger))->should_log(toLogLevel(level));
 }
 
-MINIFI_OWNED minifi_flow_file* minifi_trigger_context_get(minifi_trigger_context* session) {
-  gsl_Assert(session);
-  if (const auto ff = processSessionOf(session).get()) {
+MINIFI_OWNED minifi_flow_file* minifi_trigger_context_get(minifi_trigger_context* context) {
+  gsl_Assert(context);
+  if (const auto ff = processSessionOf(context).get()) {
     return toC(new std::shared_ptr<minifi::core::FlowFile>(ff));  // NOLINT(cppcoreguidelines-owning-memory)
   }
   return nullptr;
 }
 
-MINIFI_OWNED minifi_flow_file* minifi_trigger_context_create(minifi_trigger_context* session, minifi_flow_file* parent) {
-  gsl_Assert(session);
-  if (const auto ff = processSessionOf(session).create(toRawFlowFile(parent))) {
+MINIFI_OWNED minifi_flow_file* minifi_trigger_context_create(minifi_trigger_context* context, minifi_flow_file* parent) {
+  gsl_Assert(context);
+  if (const auto ff = processSessionOf(context).create(toRawFlowFile(parent))) {
     return toC(new std::shared_ptr<minifi::core::FlowFile>(ff));  // NOLINT(cppcoreguidelines-owning-memory)
   }
   return nullptr;
 }
 
-minifi_status minifi_trigger_context_penalize(minifi_trigger_context* session, minifi_flow_file* flowfile) {
-  gsl_Assert(session);
+minifi_status minifi_trigger_context_penalize(minifi_trigger_context* context, minifi_flow_file* flowfile) {
+  gsl_Assert(context);
   gsl_Assert(flowfile);
   try {
-    processSessionOf(session).penalize(*toCpp(flowfile));
+    processSessionOf(context).penalize(*toCpp(flowfile));
     return MINIFI_STATUS_SUCCESS;
   } catch (...) {
     return MINIFI_STATUS_UNKNOWN_ERROR;
   }
 }
 
-minifi_status minifi_trigger_context_transfer(minifi_trigger_context* session, MINIFI_OWNED minifi_flow_file* flowfile, minifi_string_view relationship_name) {
-  gsl_Assert(session);
+minifi_status minifi_trigger_context_transfer(minifi_trigger_context* context, MINIFI_OWNED minifi_flow_file* flowfile, minifi_string_view relationship_name) {
+  gsl_Assert(context);
   gsl_Assert(flowfile);
   // Adopt the MINIFI_OWNED handle: minifi takes ownership, so free the heap std::shared_ptr<FlowFile> when this call returns.
   const std::unique_ptr<std::shared_ptr<minifi::core::FlowFile>> owned{toCpp(flowfile)};
   try {
-    processSessionOf(session).transfer(*owned, minifi::core::Relationship{toString(relationship_name), ""});
+    processSessionOf(context).transfer(*owned, minifi::core::Relationship{toString(relationship_name), ""});
     return MINIFI_STATUS_SUCCESS;
   } catch (...) {
     return MINIFI_STATUS_UNKNOWN_ERROR;
   }
 }
 
-minifi_status minifi_trigger_context_remove(minifi_trigger_context* session, MINIFI_OWNED minifi_flow_file* flowfile) {
-  gsl_Assert(session);
+minifi_status minifi_trigger_context_remove(minifi_trigger_context* context, MINIFI_OWNED minifi_flow_file* flowfile) {
+  gsl_Assert(context);
   gsl_Assert(flowfile);
   // Adopt the MINIFI_OWNED handle: minifi takes ownership, so free the heap std::shared_ptr<FlowFile> when this call returns.
   const std::unique_ptr<std::shared_ptr<minifi::core::FlowFile>> owned{toCpp(flowfile)};
   try {
-    processSessionOf(session).remove(*owned);
+    processSessionOf(context).remove(*owned);
     return MINIFI_STATUS_SUCCESS;
   } catch (...) {
     return MINIFI_STATUS_UNKNOWN_ERROR;
   }
 }
 
-minifi_status minifi_trigger_context_read(minifi_trigger_context* session, minifi_flow_file* flowfile, int64_t(*cb)(void* user_ctx, minifi_input_stream*), void* user_ctx) {
-  gsl_Assert(session);
+minifi_status minifi_trigger_context_read(minifi_trigger_context* context, minifi_flow_file* flowfile, int64_t(*cb)(void* user_ctx, minifi_input_stream*), void* user_ctx) {
+  gsl_Assert(context);
   gsl_Assert(flowfile);
   try {
-    processSessionOf(session).read(*toCpp(flowfile), [&] (auto& input_stream) -> minifi::io::IoResult {
+    processSessionOf(context).read(*toCpp(flowfile), [&] (auto& input_stream) -> minifi::io::IoResult {
       const int64_t cb_result = cb(user_ctx, toC(input_stream.get()));
       return minifi::io::IoResult::from(cb_result);
     });
@@ -505,11 +502,11 @@ minifi_status minifi_trigger_context_read(minifi_trigger_context* session, minif
   }
 }
 
-minifi_status minifi_trigger_context_write(minifi_trigger_context* session, minifi_flow_file* ff, int64_t(*cb)(void* user_ctx, minifi_output_stream*), void* user_ctx) {
-  gsl_Assert(session);
+minifi_status minifi_trigger_context_write(minifi_trigger_context* context, minifi_flow_file* ff, int64_t(*cb)(void* user_ctx, minifi_output_stream*), void* user_ctx) {
+  gsl_Assert(context);
   gsl_Assert(ff);
   try {
-    processSessionOf(session).write(*toCpp(ff), [&] (auto& output_stream) -> minifi::io::IoResult {
+    processSessionOf(context).write(*toCpp(ff), [&] (auto& output_stream) -> minifi::io::IoResult {
       const int64_t cb_result = cb(user_ctx, toC(output_stream.get()));
       return minifi::io::IoResult::from(cb_result);
     });
@@ -534,23 +531,23 @@ int64_t minifi_output_stream_write(minifi_output_stream* stream, const char* dat
   return gsl::narrow<int64_t>(toCpp(stream)->write(as_bytes(std::span(data, size))));
 }
 
-minifi_status minifi_trigger_context_set_flow_file_attribute(minifi_trigger_context* session, minifi_flow_file* flowfile,
+minifi_status minifi_trigger_context_set_flow_file_attribute(minifi_trigger_context* context, minifi_flow_file* flowfile,
     minifi_string_view attribute_name, const minifi_string_view* attribute_value) {
-  gsl_Assert(session);
+  gsl_Assert(context);
   gsl_Assert(flowfile);
   if (attribute_value == nullptr) {
-    processSessionOf(session).removeAttribute(*toRawFlowFile(flowfile), toString(attribute_name));
+    processSessionOf(context).removeAttribute(*toRawFlowFile(flowfile), toString(attribute_name));
   } else {
-    processSessionOf(session).putAttribute(*toRawFlowFile(flowfile),
+    processSessionOf(context).putAttribute(*toRawFlowFile(flowfile),
         toString(attribute_name),
         toString(*attribute_value));
   }
   return MINIFI_STATUS_SUCCESS;
 }
 
-bool minifi_trigger_context_get_flow_file_attribute(minifi_trigger_context* session, minifi_flow_file* flowfile, minifi_string_view attribute_name,
+bool minifi_trigger_context_get_flow_file_attribute(minifi_trigger_context* context, minifi_flow_file* flowfile, minifi_string_view attribute_name,
                                       void(*cb)(void* user_ctx, minifi_string_view attribute_value), void* user_ctx) {
-  gsl_Assert(session);
+  gsl_Assert(context);
   gsl_Assert(flowfile);
   auto value = toRawFlowFile(flowfile)->getAttribute(toString(attribute_name));
   if (!value.has_value()) {
@@ -560,23 +557,23 @@ bool minifi_trigger_context_get_flow_file_attribute(minifi_trigger_context* sess
   return true;
 }
 
-void minifi_trigger_context_get_flow_file_attributes(minifi_trigger_context* session, minifi_flow_file* flowfile,
+void minifi_trigger_context_get_flow_file_attributes(minifi_trigger_context* context, minifi_flow_file* flowfile,
                                  void(*cb)(void* user_ctx, minifi_string_view attribute_name, minifi_string_view attribute_value), void* user_ctx) {
-  gsl_Assert(session);
+  gsl_Assert(context);
   gsl_Assert(flowfile);
   for (auto& [key, value] : toRawFlowFile(flowfile)->getAttributes()) {
     cb(user_ctx, minifiStringView(key), minifiStringView(value));
   }
 }
 
-uint64_t minifi_trigger_context_get_flow_file_size(minifi_trigger_context* session, minifi_flow_file* flowfile) {
-  gsl_Assert(session);
+uint64_t minifi_trigger_context_get_flow_file_size(minifi_trigger_context* context, minifi_flow_file* flowfile) {
+  gsl_Assert(context);
   gsl_Assert(flowfile);
   return toRawFlowFile(flowfile)->getSize();
 }
 
-minifi_status minifi_trigger_context_get_flow_file_id(minifi_trigger_context* session, minifi_flow_file* flowfile, void(*cb)(void* user_ctx, minifi_string_view flow_file_id), void* user_ctx) {
-  gsl_Assert(session);
+minifi_status minifi_trigger_context_get_flow_file_id(minifi_trigger_context* context, minifi_flow_file* flowfile, void(*cb)(void* user_ctx, minifi_string_view flow_file_id), void* user_ctx) {
+  gsl_Assert(context);
   gsl_Assert(flowfile);
   const auto uuid_small_str = toRawFlowFile(flowfile)->getUUIDStr();
   cb(user_ctx, minifiStringView(uuid_small_str.view()));

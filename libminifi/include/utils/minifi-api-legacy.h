@@ -23,7 +23,7 @@ enum minifi_status minifi_process_context_get_property(struct minifi_process_con
 enum minifi_status minifi_process_context_get_controller_service_from_property(struct minifi_process_context* process_context,
     struct minifi_string_view property_name, struct minifi_string_view controller_service_type,
     struct minifi_controller_service** controller_service_out);
-void minifi_process_context_get_dynamic_properties(struct minifi_process_context* context, MINIFI_NULLABLE struct minifi_flow_file* minifi_flow_file,
+void minifi_process_context_get_dynamic_properties(struct minifi_process_context* context, MINIFI_NULLABLE struct minifi_flow_file* flowfile,
     void (*cb)(void* user_ctx, struct minifi_string_view dynamic_property_name, struct minifi_string_view dynamic_property_value), void* user_ctx);
 MINIFI_OWNED struct minifi_flow_file* minifi_process_session_get(struct minifi_process_session*);
 MINIFI_OWNED struct minifi_flow_file* minifi_process_session_create(struct minifi_process_session* session,
