@@ -5,7 +5,6 @@
 #include <atomic>
 #include <chrono>
 #include <memory>
-#include <ranges>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -17,6 +16,9 @@
 #include "core/state/MetricsPublisherStore.h"
 #include "properties/Configuration.h"
 #include "CustomProcessors.h"
+#include "range/v3/to_container.hpp"
+#include "range/v3/view/take.hpp"
+#include "range/v3/view/transform.hpp"
 #include "unit/Catch.h"
 #include "unit/TestControllerWithFlow.h"
 
@@ -76,9 +78,9 @@ std::unique_ptr<TestControllerWithFlow> createTestController(const std::string& 
 std::unordered_set<std::string> processorNames(const std::vector<minifi::state::ComponentState>& components) {
   REQUIRE_FALSE(components.empty());
   CHECK(components.back().name == "FlowController");
-  return components | std::views::take(components.size() - 1)
-      | std::views::transform([](const auto& component) { return component.name; })
-      | std::ranges::to<std::unordered_set>();
+  return components | ranges::views::take(components.size() - 1)
+      | ranges::views::transform([](const auto& component) { return component.name; })
+      | ranges::to<std::unordered_set>();
 }
 
 }  // namespace
