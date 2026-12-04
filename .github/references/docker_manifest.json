@@ -10275,6 +10275,13 @@
                             "expressionLanguageScope": "NONE",
                             "defaultValue": "false"
                         },
+                        "Yield On Relationships": {
+                            "name": "Yield On Relationships",
+                            "description": "Comma-separated list of relationships which make the processor yield when a flow file is transferred to them. Supported relationships: failure, no retry, retry.",
+                            "required": "false",
+                            "sensitive": "false",
+                            "expressionLanguageScope": "NONE"
+                        },
                         "invokehttp-proxy-password": {
                             "name": "invokehttp-proxy-password",
                             "displayName": "Proxy Password",

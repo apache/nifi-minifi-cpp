@@ -8,6 +8,7 @@
 #include <string>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 #include <optional>
 #include <list>
 
@@ -48,6 +49,19 @@ class DataTransferSpeedValidator final : public core::PropertyValidator {
 inline constexpr auto DATA_TRANSFER_SPEED_VALIDATOR = DataTransferSpeedValidator{};
 
 std::expected<uint64_t, std::error_code> parseDataTransferSpeed(const std::string_view input);
+
+class YieldOnRelationshipsValidator final : public core::PropertyValidator {
+ public:
+    YieldOnRelationshipsValidator() = default;
+    constexpr ~YieldOnRelationshipsValidator() override {}  // NOLINT see comment at parent
+
+    [[nodiscard]] std::optional<std::string_view> getEquivalentNifiStandardValidatorName() const override { return std::nullopt; }
+    [[nodiscard]] bool validate(std::string_view input) const override;
+};
+
+inline constexpr auto YIELD_ON_RELATIONSHIPS_VALIDATOR = YieldOnRelationshipsValidator{};
+
+std::expected<std::vector<core::Relationship>, std::error_code> parseYieldOnRelationships(std::string_view input);
 
 class HttpClientStore {
  public:
@@ -238,6 +252,11 @@ class InvokeHTTP : public core::ProcessorImpl {
       .withDescription("Maximum download speed,e.g. '500 KB/s'. Leave this empty if you want no limit.")
       .withValidator(invoke_http::DATA_TRANSFER_SPEED_VALIDATOR)
       .build();
+  EXTENSIONAPI static constexpr auto YieldOnRelationships = core::PropertyDefinitionBuilder<>::createProperty("Yield On Relationships")
+      .withDescription("Comma-separated list of relationships which make the processor yield when a flow file is transferred to them. "
+          "Supported relationships: failure, no retry, retry.")
+      .withValidator(invoke_http::YIELD_ON_RELATIONSHIPS_VALIDATOR)
+      .build();
 
   EXTENSIONAPI static constexpr auto Properties = std::to_array<core::PropertyReference>({
         Method,
@@ -262,7 +281,8 @@ class InvokeHTTP : public core::ProcessorImpl {
         PenalizeOnNoRetry,
         InvalidHTTPHeaderFieldHandlingStrategy,
         UploadSpeedLimit,
-        DownloadSpeedLimit
+        DownloadSpeedLimit,
+        YieldOnRelationships
   });
 
 
@@ -325,6 +345,8 @@ class InvokeHTTP : public core::ProcessorImpl {
   void onTriggerWithClient(core::ProcessContext& context, core::ProcessSession& session,
       const std::shared_ptr<core::FlowFile>& flow_file, http::HTTPClient& client);
   [[nodiscard]] bool appendHeaders(const core::FlowFile& flow_file, std::invocable<std::string, std::string> auto append_header);
+  void transfer(core::ProcessContext& context, core::ProcessSession& session, const std::shared_ptr<core::FlowFile>& flow_file,
+      const core::Relationship& relationship) const;
 
 
   void setupMembersFromProperties(const core::ProcessContext& context);
@@ -350,6 +372,7 @@ class InvokeHTTP : public core::ProcessorImpl {
   bool follow_redirects_ = false;
   std::optional<std::string> content_type_;
   invoke_http::InvalidHTTPHeaderFieldHandlingOption invalid_http_header_field_handling_strategy_{};
+  std::vector<core::Relationship> yield_on_relationships_;
   std::unique_ptr<invoke_http::HttpClientStore> client_queue_;
 };
 
