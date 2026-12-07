@@ -198,7 +198,13 @@ void ReportLineageToAtlas::onSchedule(core::reporting::ReportingTaskContext& con
     provenance_batch_size_ = *parsed;
   }
 
+  // Start every schedule from a clean slate: re-register the typedefs and republish the
+  // topology on the first trigger instead of trusting what an earlier schedule left behind,
+  // which may describe an Atlas that has since been wiped or replaced.
   type_defs_registered_ = false;
+  published_topology_.reset();
+  published_flow_result_.reset();
+  remote_port_names_.clear();
   logger_->log_info("ReportLineageToAtlas scheduled: atlas={} namespace={} batch={} paths={}",
       atlas_base_urls_.front(), namespace_resolver_.defaultNamespace(),
       provenance_batch_size_ == 0 ? std::string{"unlimited"} : std::to_string(provenance_batch_size_),

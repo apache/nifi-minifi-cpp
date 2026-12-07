@@ -137,7 +137,7 @@ class ReportLineageToAtlas : public core::reporting::ReportingTaskBase {
   FsPathLevel fs_path_level_ = FsPathLevel::DIRECTORY;
   std::size_t provenance_batch_size_ = 1000;  // 0 means unlimited
 
-  // Persistent across triggers.
+  // Persistent across triggers, reset in onSchedule.
   ExtractorDispatcher extractor_dispatcher_;
   bool type_defs_registered_ = false;
   // The topology we last successfully published, and the entities we derived from it.
