@@ -132,6 +132,8 @@ class MockAtlas {
     type_lookup_handler_.setResponse(404, R"({"errorCode":"ATLAS-404-00-001"})", "Not Found");
     server_->addHandler("/api/atlas/v2/types/typedef/name", type_lookup_handler_);
     server_->addHandler("/api/atlas/v2/types/typedefs", types_handler_);
+    // Before "/entity/bulk" for the same reason: a bulk lookup must not reach the bulk POST handler.
+    server_->addHandler("/api/atlas/v2/entity/bulk/uniqueAttribute", bulk_lookup_handler_);
     server_->addHandler("/api/atlas/v2/entity/bulk", entities_handler_);
     server_->addHandler("/api/atlas/v2/entity/uniqueAttribute", lookup_handler_);
   }
@@ -141,6 +143,7 @@ class MockAtlas {
   RecordingHandler& typeLookup() { return type_lookup_handler_; }
   RecordingHandler& entities() { return entities_handler_; }
   RecordingHandler& lookup() { return lookup_handler_; }
+  RecordingHandler& bulkLookup() { return bulk_lookup_handler_; }
 
  private:
   CivetLibrary lib_;
@@ -151,6 +154,7 @@ class MockAtlas {
   RecordingHandler type_lookup_handler_;
   RecordingHandler entities_handler_;
   RecordingHandler lookup_handler_;
+  RecordingHandler bulk_lookup_handler_;
   std::shared_ptr<core::logging::Logger> logger_ = core::logging::LoggerFactory<MockAtlas>::getLogger();
 };
 

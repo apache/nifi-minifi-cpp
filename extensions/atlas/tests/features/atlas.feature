@@ -38,6 +38,62 @@ Feature: Atlas reporting task emits fs_path, flow-topology and site-to-site enti
     And the "minifi_flow_path" entity named "GetFile, PutFile" has an input of type "fs_path" with qualified name "/tmp/input/hello.txt@${scenario_id}" within 60 seconds
     And the "minifi_flow_path" entity named "GetFile, PutFile" has an output of type "fs_path" with qualified name "/tmp/output/hello.txt@${scenario_id}" within 60 seconds
 
+  Scenario: Lineage reported in separate batches accumulates on the flow path
+    # Atlas replaces the inputs/outputs an update sends and soft-deletes the relationships left
+    # out, so every batch has to resend what the flow path references already. The first file
+    # is reported before the second one arrives, so they are reported in separate batches.
+    Given an Atlas server is available
+    And a GetFile processor with the "Input Directory" property set to "/tmp/input"
+    And a directory at "/tmp/input" has a file "first.txt" with the content "first"
+    And a PutFile processor with the "Directory" property set to "/tmp/output"
+    And the "success" relationship of the GetFile processor is connected to the PutFile
+    And PutFile's success relationship is auto-terminated
+    And PutFile's failure relationship is auto-terminated
+    And MiNiFi configuration "nifi.provenance.repository.class.name" is set to "ProvenanceRepository"
+    And a ReportLineageToAtlas reporting task with the name "atlas-rt"
+    And the "atlas-rt" reporting task is configured for the Atlas server
+    And the scheduling period of the "atlas-rt" reporting task is set to "5 sec"
+    When all instances start up
+    Then the "minifi_flow_path" entity named "GetFile, PutFile" has an output of type "fs_path" with qualified name "/tmp/output/first.txt@${scenario_id}" within 120 seconds
+    When a file "second.txt" with the content "second" is placed in "/tmp/input"
+    Then the "minifi_flow_path" entity named "GetFile, PutFile" has an output of type "fs_path" with qualified name "/tmp/output/second.txt@${scenario_id}" within 60 seconds
+    And the "minifi_flow_path" entity named "GetFile, PutFile" has an input of type "fs_path" with qualified name "/tmp/input/second.txt@${scenario_id}" within 10 seconds
+    And the "minifi_flow_path" entity named "GetFile, PutFile" has an input of type "fs_path" with qualified name "/tmp/input/first.txt@${scenario_id}" within 10 seconds
+    And the "minifi_flow_path" entity named "GetFile, PutFile" has an output of type "fs_path" with qualified name "/tmp/output/first.txt@${scenario_id}" within 10 seconds
+
+  Scenario: Datasets and queues on the same side of a flow path are both kept, also when the topology is republished
+    # GetFile -> PutFile(/tmp/backup) fans out to PutFileA and PutFileB, so the "GetFile, PutFile"
+    # path outputs both the /tmp/backup dataset (from lineage) and two queues (from the topology).
+    # Neither a lineage update nor a republished topology may drop the other's references; the
+    # restart makes the reporting task republish the topology.
+    Given an Atlas server is available
+    And a GetFile processor with the "Input Directory" property set to "/tmp/input"
+    And a directory at "/tmp/input" has a file "hello.txt" with the content "hello-atlas"
+    And a PutFile processor with the "Directory" property set to "/tmp/backup"
+    And a PutFile processor with the name "PutFileA" and the "Directory" property set to "/tmp/outputA"
+    And a PutFile processor with the name "PutFileB" and the "Directory" property set to "/tmp/outputB"
+    And the "success" relationship of the GetFile processor is connected to the PutFile
+    And the "success" relationship of the PutFile processor is connected to the PutFileA
+    And the "success" relationship of the PutFile processor is connected to the PutFileB
+    And PutFile's failure relationship is auto-terminated
+    And PutFileA's success relationship is auto-terminated
+    And PutFileA's failure relationship is auto-terminated
+    And PutFileB's success relationship is auto-terminated
+    And PutFileB's failure relationship is auto-terminated
+    And MiNiFi configuration "nifi.provenance.repository.class.name" is set to "ProvenanceRepository"
+    And a ReportLineageToAtlas reporting task with the name "atlas-rt"
+    And the "atlas-rt" reporting task is configured for the Atlas server
+    And the scheduling period of the "atlas-rt" reporting task is set to "5 sec"
+    When all instances start up
+    Then the "minifi_flow_path" entity named "GetFile, PutFile" has an output of type "fs_path" with qualified name "/tmp/backup/hello.txt@${scenario_id}" within 120 seconds
+    And the "minifi_flow_path" entity named "GetFile, PutFile" has an output of type "minifi_queue" named "queue to PutFile/success/PutFileA" within 10 seconds
+    And the "minifi_flow_path" entity named "GetFile, PutFile" has an output of type "minifi_queue" named "queue to PutFile/success/PutFileB" within 10 seconds
+    When MiNiFi is restarted
+    Then the Minifi logs contain the following message: "Published flow topology to Atlas" 2 times after 30 seconds
+    And the "minifi_flow_path" entity named "GetFile, PutFile" has an output of type "fs_path" with qualified name "/tmp/backup/hello.txt@${scenario_id}" within 10 seconds
+    And the "minifi_flow_path" entity named "GetFile, PutFile" has an output of type "minifi_queue" named "queue to PutFile/success/PutFileA" within 10 seconds
+    And the "minifi_flow_path" entity named "GetFile, PutFile" has an output of type "minifi_queue" named "queue to PutFile/success/PutFileB" within 10 seconds
+
   Scenario: A linear flow produces a minifi_flow and a minifi_flow_path
     # Topology entities are derived from the flow graph itself (not from provenance), so the
     # reporting task publishes them on its first cycle regardless of whether any data has moved.

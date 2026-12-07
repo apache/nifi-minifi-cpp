@@ -6,8 +6,10 @@
 #include "MockAtlas.h"
 
 #include <algorithm>
+#include <array>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 
 #include "rapidjson/document.h"
@@ -290,6 +292,91 @@ TEST_CASE("AtlasClient surfaces a failed entity lookup", "[atlas][client]") {
   const auto name = client.getEntityName("nifi_input_port", "p@ns1");
   REQUIRE_FALSE(name.has_value());
   REQUIRE(name.error().find("HTTP 503") != std::string::npos);
+}
+
+TEST_CASE("AtlasClient reads only the active references of existing entities", "[atlas][client]") {
+  MockAtlas mock{"38911"};
+  mock.bulkLookup().setResponse(200, R"({"entities":[{
+      "typeName":"minifi_flow_path",
+      "attributes":{"qualifiedName":"p1@ns1","name":"GetFile, PutFile"},
+      "relationshipAttributes":{
+        "inputs":[
+          {"typeName":"fs_path","qualifiedName":"/in/a@ns1","relationshipStatus":"ACTIVE","entityStatus":"ACTIVE"},
+          {"typeName":"fs_path","qualifiedName":"/in/old@ns1","relationshipStatus":"DELETED","entityStatus":"ACTIVE"},
+          {"typeName":"fs_path","qualifiedName":"/in/gone@ns1","relationshipStatus":"ACTIVE","entityStatus":"DELETED"}],
+        "outputs":[
+          {"typeName":"minifi_queue","qualifiedName":"q1@ns1","relationshipStatus":"ACTIVE","entityStatus":"ACTIVE"}]}}]})");
+  AtlasClient client{configFor(mock)};
+
+  static constexpr std::array<std::string_view, 2> attributes{"inputs", "outputs"};
+  const auto result = client.getRefLists("minifi_flow_path", {"p1@ns1", "absent@ns1"}, attributes);
+  REQUIRE(result.has_value());
+  REQUIRE(result->size() == 1);
+  const auto& p1 = result->at("p1@ns1");
+  CHECK(p1.at("inputs") == std::unordered_set<AtlasEntity::Reference>{{"fs_path", "/in/a@ns1"}});
+  CHECK(p1.at("outputs") == std::unordered_set<AtlasEntity::Reference>{{"minifi_queue", "q1@ns1"}});
+
+  const auto requests = mock.bulkLookup().requests();
+  REQUIRE(requests.size() == 1);
+  REQUIRE(requests[0].method == "GET");
+  CHECK(requests[0].uri.starts_with("/api/atlas/v2/entity/bulk/uniqueAttribute/type/minifi_flow_path?"));
+  CHECK(requests[0].uri.find("attr_0:qualifiedName=p1%40ns1") != std::string::npos);
+  CHECK(requests[0].uri.find("attr_1:qualifiedName=absent%40ns1") != std::string::npos);
+  CHECK(mock.entities().requests().empty());
+}
+
+TEST_CASE("AtlasClient reads references in batches", "[atlas][client]") {
+  MockAtlas mock{"38912"};
+  mock.bulkLookup().setResponse(200, "{}");
+  AtlasClient client{configFor(mock)};
+
+  std::vector<std::string> qualified_names;
+  for (int i = 0; i < 120; ++i) {
+    qualified_names.push_back("p" + std::to_string(i) + "@ns1");
+  }
+  static constexpr std::array<std::string_view, 1> attributes{"inputs"};
+  const auto result = client.getRefLists("minifi_flow_path", qualified_names, attributes);
+  REQUIRE(result.has_value());
+  CHECK(result->empty());
+  CHECK(mock.bulkLookup().requests().size() == 3);
+}
+
+TEST_CASE("AtlasClient treats a bulk lookup that finds nothing as empty", "[atlas][client]") {
+  MockAtlas mock{"38913"};
+  AtlasClient client{configFor(mock)};
+  static constexpr std::array<std::string_view, 1> attributes{"inputs"};
+
+  SECTION("empty object") {
+    mock.bulkLookup().setResponse(200, "{}");
+  }
+  SECTION("not found") {
+    mock.bulkLookup().setResponse(404, R"({"errorCode":"ATLAS-404-00-009"})", "Not Found");
+  }
+  const auto result = client.getRefLists("minifi_flow_path", {"absent@ns1"}, attributes);
+  REQUIRE(result.has_value());
+  CHECK(result->empty());
+}
+
+TEST_CASE("AtlasClient surfaces a failed bulk lookup", "[atlas][client]") {
+  MockAtlas mock{"38914"};
+  mock.bulkLookup().setResponse(503, R"({"errorMessage":"unavailable"})", "Service Unavailable");
+  AtlasClient client{configFor(mock)};
+  static constexpr std::array<std::string_view, 1> attributes{"inputs"};
+
+  const auto result = client.getRefLists("minifi_flow_path", {"p1@ns1"}, attributes);
+  REQUIRE_FALSE(result.has_value());
+  CHECK(result.error().find("HTTP 503") != std::string::npos);
+}
+
+TEST_CASE("AtlasClient does not look anything up for no entities", "[atlas][client]") {
+  MockAtlas mock{"38915"};
+  AtlasClient client{configFor(mock)};
+  static constexpr std::array<std::string_view, 1> attributes{"inputs"};
+
+  const auto result = client.getRefLists("minifi_flow_path", {}, attributes);
+  REQUIRE(result.has_value());
+  CHECK(result->empty());
+  CHECK(mock.bulkLookup().requests().empty());
 }
 
 TEST_CASE("AtlasClient sends Basic auth header when credentials are provided", "[atlas][client]") {

@@ -3,6 +3,8 @@
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 #include "AtlasClient.h"
 
+#include <algorithm>
+#include <optional>
 #include <span>
 #include <sstream>
 #include <string>
@@ -10,6 +12,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
+#include <vector>
 
 #include "AtlasTypeDefs.h"
 #include "rapidjson/document.h"
@@ -227,6 +230,77 @@ std::expected<std::optional<std::string>, std::string> AtlasClient::getEntityNam
     return std::nullopt;
   }
   return std::string{attributes["name"].GetString(), attributes["name"].GetStringLength()};
+}
+
+std::expected<std::unordered_map<std::string, AtlasClient::RefLists>, std::string> AtlasClient::getRefLists(std::string_view type_name,
+    const std::vector<std::string>& qualified_names, std::span<const std::string_view> attribute_names) {
+  // Batches keep the query string well below common URL length limits.
+  static constexpr std::size_t batch_size = 50;
+  std::unordered_map<std::string, RefLists> result;
+  for (std::size_t batch_start = 0; batch_start < qualified_names.size(); batch_start += batch_size) {
+    http::HTTPClient client;
+    std::string path = utils::string::join_pack("/api/atlas/v2/entity/bulk/uniqueAttribute/type/", type_name, "?minExtInfo=true");
+    const auto batch_end = std::min(qualified_names.size(), batch_start + batch_size);
+    for (std::size_t i = batch_start; i < batch_end; ++i) {
+      path += fmt::format("&attr_{}:qualifiedName={}", i - batch_start, client.escape(qualified_names[i]));
+    }
+    prepareClient(client, http::HttpRequestMethod::Get, path);
+    if (!client.submit()) {
+      return std::unexpected{fmt::format("Atlas bulk lookup of {} entities failed: transport error", type_name)};
+    }
+    const auto code = client.getResponseCode();
+    if (code == 404) {
+      continue;  // none of them exist
+    }
+    if (code != 200) {
+      return std::unexpected{fmt::format("Atlas bulk lookup of {} entities returned HTTP {}: {}", type_name, code, responseBodyAsString(client))};
+    }
+    const auto body = responseBodyAsString(client);
+    rapidjson::Document doc;
+    if (doc.Parse(body.c_str()).HasParseError() || !doc.IsObject()) {
+      return std::unexpected{fmt::format("Atlas bulk lookup of {} entities returned unparseable JSON", type_name)};
+    }
+    // Atlas answers with an empty object when none of the entities exist.
+    if (!doc.HasMember("entities") || !doc["entities"].IsArray()) {
+      continue;
+    }
+    const auto string_member = [](const rapidjson::Value& object, const char* name) -> std::optional<std::string_view> {
+      if (!object.IsObject() || !object.HasMember(name) || !object[name].IsString()) {
+        return std::nullopt;
+      }
+      return std::string_view{object[name].GetString(), object[name].GetStringLength()};
+    };
+    for (const auto& entity : doc["entities"].GetArray()) {
+      if (!entity.IsObject() || !entity.HasMember("attributes")) {
+        continue;
+      }
+      const auto qualified_name = string_member(entity["attributes"], "qualifiedName");
+      if (!qualified_name) {
+        continue;
+      }
+      auto& ref_lists = result[std::string{*qualified_name}];
+      for (const auto attribute_name : attribute_names) {
+        auto& refs = ref_lists[std::string{attribute_name}];
+        if (!entity.HasMember("relationshipAttributes") || !entity["relationshipAttributes"].IsObject()) {
+          continue;
+        }
+        const auto& relationship_attributes = entity["relationshipAttributes"];
+        const auto attribute_it = relationship_attributes.FindMember(rapidjson::Value{attribute_name.data(), gsl::narrow<rapidjson::SizeType>(attribute_name.size())});
+        if (attribute_it == relationship_attributes.MemberEnd() || !attribute_it->value.IsArray()) {
+          continue;
+        }
+        for (const auto& ref : attribute_it->value.GetArray()) {
+          const auto ref_type = string_member(ref, "typeName");
+          const auto ref_qualified_name = string_member(ref, "qualifiedName");
+          if (!ref_type || !ref_qualified_name || string_member(ref, "relationshipStatus") != "ACTIVE" || string_member(ref, "entityStatus") != "ACTIVE") {
+            continue;
+          }
+          refs.emplace(std::string{*ref_type}, std::string{*ref_qualified_name});
+        }
+      }
+    }
+  }
+  return result;
 }
 
 std::expected<void, std::string> AtlasClient::registerTypeDefs() {

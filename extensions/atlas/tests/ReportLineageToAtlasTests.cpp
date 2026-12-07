@@ -5,6 +5,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -191,6 +192,66 @@ TEST_CASE("A Provenance Batch Size of 0 (unlimited) schedules cleanly", "[atlas]
   auto context = makeMinimalContext();
   context.setProperty(std::string{ReportLineageToAtlas::ProvenanceBatchSize.name}, "0");
   REQUIRE_NOTHROW(task.onSchedule(context));
+}
+
+
+namespace {
+using Refs = std::unordered_set<AtlasEntity::Reference>;
+
+AtlasEntity flowPath(Refs inputs, Refs outputs) {
+  AtlasEntity entity{.type_name = "minifi_flow_path", .qualified_name = "p1@ns1", .string_attributes = {{"name", "GetFile, PutFile"}},
+      .ref_attributes = {}, .ref_list_attributes = {}};
+  if (!inputs.empty()) entity.ref_list_attributes.emplace("inputs", std::move(inputs));
+  if (!outputs.empty()) entity.ref_list_attributes.emplace("outputs", std::move(outputs));
+  return entity;
+}
+}  // namespace
+
+TEST_CASE("A republished topology keeps the published datasets of a flow path", "[atlas][merge]") {
+  // the topology knows only about its queues
+  auto entity = flowPath({}, {{"minifi_queue", "qa@ns1"}, {"minifi_queue", "qb@ns1"}});
+  const AtlasClient::RefLists published{
+      {"inputs", {{"fs_path", "/in@ns1"}}},
+      {"outputs", {{"fs_path", "/backup@ns1"}, {"minifi_queue", "qa@ns1"}}}};
+
+  ReportLineageToAtlas::mergePublishedIntoTopology(entity, published);
+
+  CHECK(entity.ref_list_attributes.at("inputs") == Refs{{"fs_path", "/in@ns1"}});
+  CHECK(entity.ref_list_attributes.at("outputs") == Refs{{"fs_path", "/backup@ns1"}, {"minifi_queue", "qa@ns1"}, {"minifi_queue", "qb@ns1"}});
+  CHECK(entity.string_attributes.at("name") == "GetFile, PutFile");
+}
+
+TEST_CASE("A republished topology drops the queues that are no longer in it", "[atlas][merge]") {
+  auto entity = flowPath({}, {{"minifi_queue", "qa@ns1"}});
+  const AtlasClient::RefLists published{
+      {"inputs", {{"minifi_queue", "removed-in@ns1"}}},
+      {"outputs", {{"minifi_queue", "qa@ns1"}, {"minifi_queue", "removed-out@ns1"}}}};
+
+  ReportLineageToAtlas::mergePublishedIntoTopology(entity, published);
+
+  CHECK(entity.ref_list_attributes.at("outputs") == Refs{{"minifi_queue", "qa@ns1"}});
+  // sent as an empty list, otherwise Atlas would leave the removed queue in place
+  REQUIRE(entity.ref_list_attributes.contains("inputs"));
+  CHECK(entity.ref_list_attributes.at("inputs").empty());
+}
+
+TEST_CASE("A topology published for the first time is left as built", "[atlas][merge]") {
+  auto entity = flowPath({}, {{"minifi_queue", "qa@ns1"}});
+  ReportLineageToAtlas::mergePublishedIntoTopology(entity, {});
+  CHECK_FALSE(entity.ref_list_attributes.contains("inputs"));
+  CHECK(entity.ref_list_attributes.at("outputs") == Refs{{"minifi_queue", "qa@ns1"}});
+}
+
+TEST_CASE("A lineage update carries over everything already published", "[atlas][merge]") {
+  auto entity = flowPath({}, {{"minifi_queue", "qa@ns1"}});
+  const AtlasClient::RefLists published{
+      {"inputs", {{"fs_path", "/in/first.txt@ns1"}}},
+      {"outputs", {{"fs_path", "/out/first.txt@ns1"}, {"minifi_queue", "qa@ns1"}, {"minifi_queue", "other@ns1"}}}};
+
+  ReportLineageToAtlas::mergePublishedIntoLineage(entity, published);
+
+  CHECK(entity.ref_list_attributes.at("inputs") == Refs{{"fs_path", "/in/first.txt@ns1"}});
+  CHECK(entity.ref_list_attributes.at("outputs") == Refs{{"fs_path", "/out/first.txt@ns1"}, {"minifi_queue", "qa@ns1"}, {"minifi_queue", "other@ns1"}});
 }
 
 }  // namespace org::apache::nifi::minifi::extensions::atlas::test

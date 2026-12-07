@@ -84,6 +84,21 @@ class AtlasClient {
   // first lets us hand it straight back instead of overwriting it.
   std::expected<std::optional<std::string>, std::string> getEntityName(std::string_view type_name, std::string_view qualified_name);
 
+  // Relationship attribute name -> the entities it currently references.
+  using RefLists = std::unordered_map<std::string, std::unordered_set<AtlasEntity::Reference>>;
+
+  // Reads the current references of the given list-valued relationship attributes (e.g.
+  // inputs/outputs) of existing entities, keyed by the entities' qualifiedName. Entities
+  // that do not exist are absent from the result.
+  //
+  // Needed because Atlas replaces a list-valued relationship attribute with whatever an
+  // update supplies, soft-deleting the relationships it leaves out, so adding references
+  // means sending the current ones too. Only active relationships to active entities are
+  // returned: a soft-deleted relationship is not revived by sending its reference again,
+  // and a reference to a deleted entity would fail the update.
+  std::expected<std::unordered_map<std::string, RefLists>, std::string> getRefLists(std::string_view type_name,
+      const std::vector<std::string>& qualified_names, std::span<const std::string_view> attribute_names);
+
  private:
   // Chooses the primary base URL (first in the list); multi-URL fallback is
   // out of scope for v1. Returns the URL without trailing slash.

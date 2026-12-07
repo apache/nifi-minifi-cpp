@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 
+#include "AtlasClient.h"
 #include "ExtractorDispatcher.h"
 #include "FlowPathBuilder.h"
 #include "NamespaceResolver.h"
@@ -113,6 +114,18 @@ class ReportLineageToAtlas : public core::reporting::ReportingTaskBase {
   // True for the datasets that describe a port belonging to a *remote* NiFi, which that
   // NiFi also writes. Those are the only entities we share ownership of.
   static bool isRemoteNiFiPort(std::string_view system);
+
+  // Atlas replaces a flow path's inputs/outputs with whatever an update sends and soft-deletes
+  // the relationships left out, which also stops classifications from propagating along them.
+  // So, like NiFi's reporting task, every update of a flow path resends what it references in
+  // Atlas already (`published`). These two merge that into the update.
+  //
+  // A republished topology owns the minifi_queue references: those of the new topology are
+  // kept and the rest are dropped, while every other reference (the datasets reported by
+  // lineage) is carried over.
+  static void mergePublishedIntoTopology(AtlasEntity& flow_path, const AtlasClient::RefLists& published);
+  // A lineage update only ever adds: everything already published is carried over.
+  static void mergePublishedIntoLineage(AtlasEntity& flow_path, const AtlasClient::RefLists& published);
 
  private:
   // Populated in onSchedule from properties.

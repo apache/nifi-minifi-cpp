@@ -4,6 +4,8 @@
 #include "ReportLineageToAtlas.h"
 
 #include <algorithm>
+#include <array>
+#include <functional>
 #include <limits>
 #include <regex>
 #include <string>
@@ -23,6 +25,10 @@
 namespace org::apache::nifi::minifi::extensions::atlas {
 
 namespace {
+
+constexpr const char* MINIFI_FLOW_PATH = "minifi_flow_path";
+constexpr const char* MINIFI_QUEUE = "minifi_queue";
+constexpr std::array<std::string_view, 2> FLOW_PATH_REF_ATTRIBUTES{"inputs", "outputs"};
 
 // Maps the extractor's neutral system name to the Atlas entity type this
 // reporting task chose to represent it with.
@@ -81,6 +87,31 @@ AtlasEntity ReportLineageToAtlas::datasetToEntity(const Dataset& dataset, FsPath
     entry.string_attributes["name"] = identifier;
   }
   return entry;
+}
+
+void ReportLineageToAtlas::mergePublishedIntoTopology(AtlasEntity& flow_path, const AtlasClient::RefLists& published) {
+  for (const auto attribute : FLOW_PATH_REF_ATTRIBUTES) {
+    const auto published_it = published.find(std::string{attribute});
+    if (published_it == published.end() || published_it->second.empty()) {
+      continue;
+    }
+    // Set even when it ends up empty, so that dropping the last queue clears the attribute,
+    // which an update leaves untouched when it is absent.
+    auto& refs = flow_path.ref_list_attributes[std::string{attribute}];
+    for (const auto& ref : published_it->second) {
+      if (ref.type_name != MINIFI_QUEUE) {
+        refs.insert(ref);
+      }
+    }
+  }
+}
+
+void ReportLineageToAtlas::mergePublishedIntoLineage(AtlasEntity& flow_path, const AtlasClient::RefLists& published) {
+  for (const auto attribute : FLOW_PATH_REF_ATTRIBUTES) {
+    if (const auto published_it = published.find(std::string{attribute}); published_it != published.end() && !published_it->second.empty()) {
+      flow_path.ref_list_attributes[std::string{attribute}].insert(published_it->second.begin(), published_it->second.end());
+    }
+  }
 }
 
 bool ReportLineageToAtlas::isRemoteNiFiPort(std::string_view system) {
@@ -225,12 +256,30 @@ void ReportLineageToAtlas::onTrigger(core::reporting::ReportingTaskContext& cont
   auto topology = context.getFlowTopology();
   if (!published_topology_ || *published_topology_ != topology) {
     auto flow_result = FlowPathBuilder::build(topology, namespace_resolver_.defaultNamespace(), minifi_url_);
+    // Keep the lineage already published on these paths, see mergePublishedIntoTopology.
+    std::vector<std::string> path_qualified_names;
+    for (const auto& entity : flow_result.entities) {
+      if (entity.type_name == MINIFI_FLOW_PATH) {
+        path_qualified_names.push_back(entity.qualified_name);
+      }
+    }
+    const auto published = atlas.getRefLists(MINIFI_FLOW_PATH, path_qualified_names, FLOW_PATH_REF_ATTRIBUTES);
+    if (!published) {
+      logger_->log_error("Failed to read the published flow paths from Atlas: {}", published.error());
+      context.yield();
+      return;
+    }
+    for (auto& entity : flow_result.entities) {
+      if (const auto published_it = published->find(entity.qualified_name); entity.type_name == MINIFI_FLOW_PATH && published_it != published->end()) {
+        mergePublishedIntoTopology(entity, published_it->second);
+      }
+    }
     if (auto res = atlas.createOrUpdateEntities(flow_result.entities); !res) {
       logger_->log_error("Failed to publish flow topology to Atlas: {}", res.error());
       context.yield();
       return;
     }
-    logger_->log_debug("Published flow topology to Atlas: {} entities", flow_result.entities.size());
+    logger_->log_info("Published flow topology to Atlas: {} entities", flow_result.entities.size());
     published_flow_result_ = std::move(flow_result);
     published_topology_ = std::move(topology);
   } else {
@@ -318,22 +367,45 @@ void ReportLineageToAtlas::onTrigger(core::reporting::ReportingTaskContext& cont
     }
   }
 
-  // 5. Build partial-update entities: one minifi_flow_path per path that saw new
-  //    events, with the accumulated (deduped) inputs/outputs. Atlas upserts by
-  //    qualifiedName, so this merges into whatever's already there.
+  // 5. Build the updates: one minifi_flow_path per path that saw new events, carrying
+  //    everything it references in Atlas already plus the datasets of this batch, since
+  //    Atlas replaces the inputs/outputs an update sends (see mergePublishedIntoLineage).
+  //    A failed read stops here, before the cursor moves, so the batch is retried.
+  std::vector<std::string> touched_paths;
+  for (const auto& path_refs : {std::cref(path_inputs), std::cref(path_outputs)}) {
+    for (const auto& [path_qn, _] : path_refs.get()) {
+      if (std::ranges::find(touched_paths, path_qn) == touched_paths.end()) {
+        touched_paths.push_back(path_qn);
+      }
+    }
+  }
+  const auto published = atlas.getRefLists(MINIFI_FLOW_PATH, touched_paths, FLOW_PATH_REF_ATTRIBUTES);
+  if (!published) {
+    logger_->log_error("Failed to read the published flow paths from Atlas: {}", published.error());
+    context.yield();
+    return;
+  }
+
   std::unordered_map<std::string, AtlasEntity> updates;
   const auto touch_path = [&](const std::string& path_qn) -> AtlasEntity& {
+    if (const auto update_it = updates.find(path_qn); update_it != updates.end()) {
+      return update_it->second;
+    }
     auto entity_it = std::ranges::find_if(flow_result.entities, [&](const AtlasEntity& entity) {
       return entity.qualified_name == path_qn;
     });
-    return updates.insert({path_qn, *entity_it}).first->second;
+    auto& update = updates.emplace(path_qn, *entity_it).first->second;
+    if (const auto published_it = published->find(path_qn); published_it != published->end()) {
+      mergePublishedIntoLineage(update, published_it->second);
+    }
+    return update;
   };
 
   for (auto& [path_qn, refs] : path_inputs) {
-    touch_path(path_qn).ref_list_attributes["inputs"] = refs;
+    touch_path(path_qn).ref_list_attributes["inputs"].insert(refs.begin(), refs.end());
   }
   for (auto& [path_qn, refs] : path_outputs) {
-    touch_path(path_qn).ref_list_attributes["outputs"] = refs;
+    touch_path(path_qn).ref_list_attributes["outputs"].insert(refs.begin(), refs.end());
   }
 
   // Send external entities first, then path partial updates.

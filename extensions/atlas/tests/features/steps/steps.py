@@ -3,10 +3,11 @@
 # SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 
 import importlib.util
+import shlex
 import sys
 from pathlib import Path
 
-from behave import given, then
+from behave import given, then, when
 from containers.atlas_server_container import AtlasServerContainer
 from minifi_behave.core.helpers import wait_for_condition
 from minifi_behave.core.minifi_test_context import MinifiTestContext
@@ -155,13 +156,26 @@ def entity_with_attribute_exists(
     assert ok, f"No {type_name} with attribute '{attr_name}'='{attr_value}' appeared within {timeout_seconds}s."
 
 
+def _active_refs(entity: dict, ref_list_attr: str) -> list[dict]:
+    """The references of `ref_list_attr` (e.g. inputs) whose relationship is active.
+
+    Do not use entity["attributes"][ref_list_attr] for this: Atlas keeps listing references
+    there after their relationship has been soft-deleted (which happens when an update leaves
+    them out), even though they no longer take part in e.g. classification propagation."""
+    refs = (entity.get("relationshipAttributes") or {}).get(ref_list_attr) or []
+    return [ref for ref in refs if ref.get("relationshipStatus") == "ACTIVE"]
+
+
+def _ref_summary(refs: list[dict]) -> list[str]:
+    return [f"{ref.get('typeName')}('{ref.get('qualifiedName') or ref.get('displayText')}')" for ref in refs]
+
+
 def _entity_ref_list_contains(refs, ref_type: str, ref_qn: str) -> bool:
-    for ref in refs or []:
-        if ref.get("typeName") != ref_type:
-            continue
-        if ref.get("uniqueAttributes", {}).get("qualifiedName") == ref_qn:
-            return True
-    return False
+    return any(ref.get("typeName") == ref_type and ref.get("qualifiedName") == ref_qn for ref in refs or [])
+
+
+def _entity_ref_list_contains_named(refs, ref_type: str, ref_name: str) -> bool:
+    return any(ref.get("typeName") == ref_type and ref.get("displayText") == ref_name for ref in refs or [])
 
 
 @then(
@@ -171,9 +185,10 @@ def entity_has_input(context: MinifiTestContext, type_name: str, qualified_name:
     atlas = _atlas(context)
     entity = atlas.find_entity_by_qn(type_name, qualified_name)
     assert entity is not None, f"No {type_name} with qualifiedName '{qualified_name}' present in Atlas."
-    inputs = entity.get("attributes", {}).get("inputs")
+    inputs = _active_refs(entity, "inputs")
     assert _entity_ref_list_contains(inputs, ref_type, ref_qn), (
-        f"{type_name}('{qualified_name}').inputs does not contain a {ref_type}('{ref_qn}'). Actual: {inputs}"
+        f"{type_name}('{qualified_name}').inputs does not contain a {ref_type}('{ref_qn}'). "
+        f"Active: {_ref_summary(inputs)}"
     )
 
 
@@ -184,9 +199,10 @@ def entity_has_output(context: MinifiTestContext, type_name: str, qualified_name
     atlas = _atlas(context)
     entity = atlas.find_entity_by_qn(type_name, qualified_name)
     assert entity is not None, f"No {type_name} with qualifiedName '{qualified_name}' present in Atlas."
-    outputs = entity.get("attributes", {}).get("outputs")
+    outputs = _active_refs(entity, "outputs")
     assert _entity_ref_list_contains(outputs, ref_type, ref_qn), (
-        f"{type_name}('{qualified_name}').outputs does not contain a {ref_type}('{ref_qn}'). Actual: {outputs}"
+        f"{type_name}('{qualified_name}').outputs does not contain a {ref_type}('{ref_qn}'). "
+        f"Active: {_ref_summary(outputs)}"
     )
 
 
@@ -196,13 +212,15 @@ def _wait_for_ref_on_named_entity(
     name: str,
     ref_list_attr: str,
     ref_type: str,
-    ref_qn: str,
+    ref_matches,
+    ref_description: str,
     timeout_seconds: int,
 ):
-    """Poll until the entity of `type_name` named `name` carries a `ref_list_attr` reference to
-    `ref_type`('ref_qn'). Used for lineage edges on nifi_flow_path, whose qualifiedName embeds a
-    UUID (so we find it by name) and whose inputs/outputs are filled on a later reporting cycle
-    than the topology itself (so we poll rather than fetch once)."""
+    """Poll until the entity of `type_name` named `name` has an active `ref_list_attr`
+    relationship to a `ref_type` entity accepted by `ref_matches`. Used for lineage edges on
+    minifi_flow_path, whose qualifiedName embeds a UUID (so we find it by name) and whose
+    inputs/outputs are filled on a later reporting cycle than the topology itself (so we poll
+    rather than fetch once)."""
     atlas = _atlas(context)
     last: list[object] = [None]
 
@@ -210,16 +228,16 @@ def _wait_for_ref_on_named_entity(
         entity = _find_entity_by_attr(atlas, type_name, "name", name)
         if entity is None:
             return False
-        refs = entity.get("attributes", {}).get(ref_list_attr)
-        last[0] = refs
-        return _entity_ref_list_contains(refs, ref_type, ref_qn)
+        refs = _active_refs(entity, ref_list_attr)
+        last[0] = _ref_summary(refs)
+        return ref_matches(refs, ref_type)
 
     ok = wait_for_condition(
         condition=_found, timeout_seconds=float(timeout_seconds), bail_condition=lambda: False, context=context
     )
     assert ok, (
-        f"{type_name} named '{name}' did not gain a {ref_list_attr} {ref_type}('{ref_qn}') "
-        f"within {timeout_seconds}s. Last seen {ref_list_attr}: {last[0]}"
+        f"{type_name} named '{name}' did not have an active {ref_list_attr} {ref_type}({ref_description}) "
+        f"within {timeout_seconds}s. Last seen active {ref_list_attr}: {last[0]}"
     )
 
 
@@ -229,7 +247,16 @@ def _wait_for_ref_on_named_entity(
 def entity_named_has_input(
     context: MinifiTestContext, type_name: str, name: str, ref_type: str, ref_qn: str, timeout_seconds: int
 ):
-    _wait_for_ref_on_named_entity(context, type_name, name, "inputs", ref_type, ref_qn, timeout_seconds)
+    _wait_for_ref_on_named_entity(
+        context,
+        type_name,
+        name,
+        "inputs",
+        ref_type,
+        lambda refs, t: _entity_ref_list_contains(refs, t, ref_qn),
+        f"'{ref_qn}'",
+        timeout_seconds,
+    )
 
 
 @then(
@@ -238,7 +265,48 @@ def entity_named_has_input(
 def entity_named_has_output(
     context: MinifiTestContext, type_name: str, name: str, ref_type: str, ref_qn: str, timeout_seconds: int
 ):
-    _wait_for_ref_on_named_entity(context, type_name, name, "outputs", ref_type, ref_qn, timeout_seconds)
+    _wait_for_ref_on_named_entity(
+        context,
+        type_name,
+        name,
+        "outputs",
+        ref_type,
+        lambda refs, t: _entity_ref_list_contains(refs, t, ref_qn),
+        f"'{ref_qn}'",
+        timeout_seconds,
+    )
+
+
+@then(
+    'the "{type_name}" entity named "{name}" has an output of type "{ref_type}" named "{ref_name}" within {timeout_seconds:d} seconds'
+)
+def entity_named_has_output_named(
+    context: MinifiTestContext, type_name: str, name: str, ref_type: str, ref_name: str, timeout_seconds: int
+):
+    """For outputs whose qualifiedName embeds a UUID, e.g. the minifi_queue entities."""
+    _wait_for_ref_on_named_entity(
+        context,
+        type_name,
+        name,
+        "outputs",
+        ref_type,
+        lambda refs, t: _entity_ref_list_contains_named(refs, t, ref_name),
+        f"named '{ref_name}'",
+        timeout_seconds,
+    )
+
+
+@when('a file "{file_name}" with the content "{content}" is placed in "{directory}"')
+def place_named_file_in_running_container(context: MinifiTestContext, file_name: str, content: str, directory: str):
+    """Like the framework's step of the same kind, but with a given file name, so that the
+    resulting fs_path qualifiedName is known. Written under a hidden name and renamed, so that
+    GetFile never picks up a half-written file."""
+    container = context.get_or_create_default_minifi_container()
+    target = f"{directory}/{file_name}"
+    hidden = f"{directory}/.{file_name}.tmp"
+    command = f"mkdir -p {shlex.quote(directory)} && printf %s {shlex.quote(content)} > {shlex.quote(hidden)} && mv {shlex.quote(hidden)} {shlex.quote(target)}"
+    exit_code, output = container.exec_run(f"sh -c {shlex.quote(command)}")
+    assert exit_code == 0, f"Could not place '{target}' in the MiNiFi container: {output}"
 
 
 @then(
