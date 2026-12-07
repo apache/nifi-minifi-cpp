@@ -92,7 +92,7 @@ TEST_CASE("ReportLineageToAtlas registers its properties", "[atlas]") {
   // Sanity-check that each declared property is present in the supported set.
   const auto supported = task->getSupportedProperties();
   REQUIRE(supported.contains(ReportLineageToAtlas::AtlasUrls.name));
-  REQUIRE(supported.contains(ReportLineageToAtlas::NiFiUrl.name));
+  REQUIRE(supported.contains(ReportLineageToAtlas::MiNiFiUrl.name));
   REQUIRE(supported.contains(ReportLineageToAtlas::DefaultNamespace.name));
   REQUIRE(supported.contains(ReportLineageToAtlas::FilesystemPathLevel.name));
   REQUIRE(supported.contains(ReportLineageToAtlas::ProvenanceBatchSize.name));

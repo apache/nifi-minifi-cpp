@@ -54,8 +54,8 @@ class ReportLineageToAtlas : public core::reporting::ReportingTaskBase {
           .isRequired(false)
           .build();
 
-  EXTENSIONAPI static constexpr auto NiFiUrl =
-      core::PropertyDefinitionBuilder<>::createProperty("NiFi URL for Atlas")
+  EXTENSIONAPI static constexpr auto MiNiFiUrl =
+      core::PropertyDefinitionBuilder<>::createProperty("MiNiFi URL for Atlas")
           .withDescription("How this MiNiFi agent identifies itself to Atlas (used as minifi_flow.url).")
           .isRequired(true)
           .build();
@@ -88,7 +88,7 @@ class ReportLineageToAtlas : public core::reporting::ReportingTaskBase {
       AtlasUsername,
       AtlasPassword,
       SSLContext,
-      NiFiUrl,
+      MiNiFiUrl,
       DefaultNamespace,
       FilesystemPathLevel,
       ProvenanceBatchSize,
@@ -120,7 +120,7 @@ class ReportLineageToAtlas : public core::reporting::ReportingTaskBase {
   std::optional<std::string> atlas_username_;
   std::optional<std::string> atlas_password_;
   std::shared_ptr<controllers::SSLContextServiceInterface> ssl_context_service_;
-  std::string nifi_url_;
+  std::string minifi_url_;
   NamespaceResolver namespace_resolver_;
   FsPathLevel fs_path_level_ = FsPathLevel::DIRECTORY;
   std::size_t provenance_batch_size_ = 1000;  // 0 means unlimited

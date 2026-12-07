@@ -138,8 +138,8 @@ void ReportLineageToAtlas::onSchedule(core::reporting::ReportingTaskContext& con
     }
   }
 
-  if (auto nifi_url = context.getProperty(NiFiUrl); nifi_url) {
-    nifi_url_ = *nifi_url;
+  if (auto minifi_url = context.getProperty(MiNiFiUrl); minifi_url) {
+    minifi_url_ = *minifi_url;
   }
 
   namespace_resolver_ = NamespaceResolver{};
@@ -224,7 +224,7 @@ void ReportLineageToAtlas::onTrigger(core::reporting::ReportingTaskContext& cont
   //    failed publish is retried on the next trigger.
   auto topology = context.getFlowTopology();
   if (!published_topology_ || *published_topology_ != topology) {
-    auto flow_result = FlowPathBuilder::build(topology, namespace_resolver_.defaultNamespace(), nifi_url_);
+    auto flow_result = FlowPathBuilder::build(topology, namespace_resolver_.defaultNamespace(), minifi_url_);
     if (auto res = atlas.createOrUpdateEntities(flow_result.entities); !res) {
       logger_->log_error("Failed to publish flow topology to Atlas: {}", res.error());
       context.yield();

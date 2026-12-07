@@ -66,7 +66,7 @@ def configure_atlas_reporting_task(context: MinifiTestContext, reporting_task_na
     reporting_task.add_property("Atlas URLs", atlas.in_network_url)
     reporting_task.add_property("Atlas Username", AtlasServerContainer.USERNAME)
     reporting_task.add_property("Atlas Password", AtlasServerContainer.PASSWORD)
-    reporting_task.add_property("NiFi URL for Atlas", f"http://minifi-{context.scenario_id}:8080/nifi")
+    reporting_task.add_property("MiNiFi URL for Atlas", f"http://minifi-{context.scenario_id}:8080/nifi")
     reporting_task.add_property("Default Metadata Namespace", context.scenario_id)
     reporting_task.add_property("Filesystem Path Level", "FILE")
 

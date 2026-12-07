@@ -480,8 +480,8 @@
                                 }
                             ]
                         },
-                        "NiFi URL for Atlas": {
-                            "name": "NiFi URL for Atlas",
+                        "MiNiFi URL for Atlas": {
+                            "name": "MiNiFi URL for Atlas",
                             "description": "How this MiNiFi agent identifies itself to Atlas (used as minifi_flow.url).",
                             "validator": "VALID",
                             "required": "true",
