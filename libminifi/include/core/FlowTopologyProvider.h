@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "minifi-cpp/core/reporting/ReportingTaskContext.h"
+#include "minifi-cpp/core/reporting/FlowTopology.h"
 
 namespace org::apache::nifi::minifi::core {
 
