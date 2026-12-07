@@ -123,8 +123,9 @@ add_custom_target(
 
 set(ENABLED_TAGS "CORE")
 foreach(MINIFI_OPTION ${MINIFI_OPTIONS})
-    string(FIND ${MINIFI_OPTION} "ENABLE" my_index)
-    if(my_index EQUAL -1)
+    string(FIND ${MINIFI_OPTION} "ENABLE" enable_index)
+    string(FIND ${MINIFI_OPTION} "MINIFI_EXTENSION_" extension_index)
+    if(enable_index EQUAL -1 AND NOT extension_index EQUAL 0)
         continue()
     elseif(${${MINIFI_OPTION}})
         set(ENABLED_TAGS "${ENABLED_TAGS},${MINIFI_OPTION}")

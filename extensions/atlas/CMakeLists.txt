@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: See the NOTICE file distributed with this work for additional information regarding copyright ownership
 # SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 
-if (NOT (ENABLE_ALL OR ENABLE_ATLAS))
+if (NOT (ENABLE_ALL OR MINIFI_EXTENSION_ATLAS))
     return()
 endif()
 

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: See the NOTICE file distributed with this work for additional information regarding copyright ownership
 # SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 
-@ENABLE_ATLAS
+@MINIFI_EXTENSION_ATLAS
 Feature: Atlas reporting task emits fs_path, kafka_topic, flow-topology and site-to-site entities
 
   # All Atlas scenarios share ONE Atlas container (booted once in environment.py's before_all and
