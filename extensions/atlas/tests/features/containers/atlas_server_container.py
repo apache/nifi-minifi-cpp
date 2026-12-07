@@ -6,7 +6,7 @@
 
 Atlas is heavy (HBase + Solr + Kafka + its own server, ~90s cold start), so the whole Atlas
 behave suite - merged into one feature file - shares ONE container from
-`adamdebreceni/atlas:latest` (see extensions/atlas/tests/features/README.md for how the
+`adamdebreceni/atlas:2.5.0` (see extensions/atlas/tests/features/README.md for how the
 image is built). `environment.py` deploys it once in `before_all` on a persistent network,
 runs every scenario's MiNiFi/NiFi/Kafka containers on that same network, and clears its
 entities between scenarios (`clear_entities()`) instead of restarting it. `deploy()` starts
@@ -39,7 +39,9 @@ logger = logging.getLogger(__name__)
 class AtlasServerContainer(LinuxContainer):
     """Single shared Apache Atlas container. Publishes the REST API on a Docker-assigned host port."""
 
-    IMAGE = "adamdebreceni/atlas:latest"
+    # Pinned, so every run of a given commit tests against the same Atlas. Built from
+    # https://github.com/adamdebreceni/atlas-docker, see the features README for how to update it.
+    IMAGE = "adamdebreceni/atlas:2.5.0"
     REST_PORT = 21000
     USERNAME = "admin"
     PASSWORD = "admin"
