@@ -429,25 +429,6 @@
             "reportingTasks": [
                 {
                     "propertyDescriptors": {
-                        "AWS S3 Model Version": {
-                            "name": "AWS S3 Model Version",
-                            "description": "Which Atlas S3 entity model to emit. v2 uses aws_s3_v2_directory; v1 uses aws_s3_pseudo_dir.",
-                            "validator": "VALID",
-                            "required": "true",
-                            "sensitive": "false",
-                            "expressionLanguageScope": "NONE",
-                            "defaultValue": "v2",
-                            "allowableValues": [
-                                {
-                                    "value": "v1",
-                                    "displayName": "v1"
-                                },
-                                {
-                                    "value": "v2",
-                                    "displayName": "v2"
-                                }
-                            ]
-                        },
                         "Atlas Password": {
                             "name": "Atlas Password",
                             "description": "Password for Atlas HTTP Basic authentication.",

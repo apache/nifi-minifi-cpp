@@ -94,7 +94,6 @@ TEST_CASE("ReportLineageToAtlas registers its properties", "[atlas]") {
   REQUIRE(supported.contains(ReportLineageToAtlas::AtlasUrls.name));
   REQUIRE(supported.contains(ReportLineageToAtlas::NiFiUrl.name));
   REQUIRE(supported.contains(ReportLineageToAtlas::DefaultNamespace.name));
-  REQUIRE(supported.contains(ReportLineageToAtlas::AwsS3ModelVersion.name));
   REQUIRE(supported.contains(ReportLineageToAtlas::FilesystemPathLevel.name));
   REQUIRE(supported.contains(ReportLineageToAtlas::ProvenanceBatchSize.name));
 }
@@ -117,8 +116,7 @@ TEST_CASE("DIRECTORY path level collapses a file dataset to its directory", "[at
   const Dataset dataset{.system = "file", .identifier = "/data/in/a.txt", .host = std::string{"localhost"},
       .attributes = {{"name", "/data/in/a.txt"}, {"path", "/data/in/a.txt"}}};
 
-  const auto entry = ReportLineageToAtlas::datasetToEntity(dataset, ReportLineageToAtlas::FsPathLevel::DIRECTORY,
-      ReportLineageToAtlas::S3ModelVersion::V2, resolver);
+  const auto entry = ReportLineageToAtlas::datasetToEntity(dataset, ReportLineageToAtlas::FsPathLevel::DIRECTORY, resolver);
 
   REQUIRE(entry.qualified_name == "/data/in/@ns1");
   REQUIRE(entry.string_attributes.at("name") == "/data/in/");
@@ -133,8 +131,7 @@ TEST_CASE("Two files in one directory collapse to the same entity", "[atlas]") {
   const auto convert = [&resolver](std::string identifier) {
     const Dataset dataset{.system = "file", .identifier = identifier, .host = std::string{"localhost"},
         .attributes = {{"name", identifier}, {"path", identifier}}};
-    return ReportLineageToAtlas::datasetToEntity(dataset, ReportLineageToAtlas::FsPathLevel::DIRECTORY,
-        ReportLineageToAtlas::S3ModelVersion::V2, resolver);
+    return ReportLineageToAtlas::datasetToEntity(dataset, ReportLineageToAtlas::FsPathLevel::DIRECTORY, resolver);
   };
 
   const auto first = convert("/data/in/a.txt");
@@ -153,8 +150,7 @@ TEST_CASE("FILE path level keeps the full file path", "[atlas]") {
   const Dataset dataset{.system = "file", .identifier = "/data/in/a.txt", .host = std::string{"localhost"},
       .attributes = {{"name", "/data/in/a.txt"}, {"path", "/data/in/a.txt"}}};
 
-  const auto entry = ReportLineageToAtlas::datasetToEntity(dataset, ReportLineageToAtlas::FsPathLevel::FILE,
-      ReportLineageToAtlas::S3ModelVersion::V2, resolver);
+  const auto entry = ReportLineageToAtlas::datasetToEntity(dataset, ReportLineageToAtlas::FsPathLevel::FILE, resolver);
 
   REQUIRE(entry.qualified_name == "/data/in/a.txt@ns1");
   REQUIRE(entry.string_attributes.at("path") == "/data/in/a.txt");
@@ -163,14 +159,15 @@ TEST_CASE("FILE path level keeps the full file path", "[atlas]") {
 TEST_CASE("A non-file dataset is unaffected by the path level", "[atlas]") {
   NamespaceResolver resolver;
   resolver.setDefaultNamespace("ns1");
-  const Dataset dataset{.system = "kafka", .identifier = "orders", .host = std::string{"broker1"}, .attributes = {}};
+  const Dataset dataset{.system = "site-to-site-input-port", .identifier = "a/b", .host = std::string{"remote-nifi"}, .attributes = {}};
 
-  const auto entry = ReportLineageToAtlas::datasetToEntity(dataset, ReportLineageToAtlas::FsPathLevel::DIRECTORY,
-      ReportLineageToAtlas::S3ModelVersion::V2, resolver);
+  const auto entry = ReportLineageToAtlas::datasetToEntity(dataset, ReportLineageToAtlas::FsPathLevel::DIRECTORY, resolver);
 
-  REQUIRE(entry.qualified_name == "orders@ns1");
+  REQUIRE(entry.type_name == "nifi_input_port");
+  // not collapsed to "a", which DIRECTORY would do to a file path
+  REQUIRE(entry.qualified_name == "a/b@ns1");
   // Asset.name is mandatory in Atlas, so it falls back to the identifier.
-  REQUIRE(entry.string_attributes.at("name") == "orders");
+  REQUIRE(entry.string_attributes.at("name") == "a/b");
 }
 
 TEST_CASE("A well-formed hostnamePattern schedules cleanly", "[atlas]") {

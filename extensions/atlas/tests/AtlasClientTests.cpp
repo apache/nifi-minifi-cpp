@@ -143,9 +143,9 @@ TEST_CASE("AtlasClient createOrUpdateEntities serializes strings, refs, and ref 
   AtlasEntity flow_path{
       .type_name = "nifi_flow_path",
       .qualified_name = "abcd-1234@my-cluster",
-      .string_attributes = {{"name", "ConsumeKafka, PutS3Object"}, {"url", "http://minifi/flow/abcd-1234"}},
+      .string_attributes = {{"name", "GetFile, PutFile"}, {"url", "http://minifi/flow/abcd-1234"}},
       .ref_attributes = {{"nifiFlow", {"nifi_flow", "root-uuid@my-cluster"}}},
-      .ref_list_attributes = {{"inputs", {{"kafka_topic", "orders@my-cluster"}}}, {"outputs", {{"aws_s3_v2_directory", "s3://bkt/pfx/@my-cluster"}}}},
+      .ref_list_attributes = {{"inputs", {{"fs_path", "/data/in@my-cluster"}}}, {"outputs", {{"nifi_input_port", "port-uuid@my-cluster"}}}},
   };
 
   REQUIRE(client.createOrUpdateEntities({flow_path}).has_value());
@@ -162,14 +162,14 @@ TEST_CASE("AtlasClient createOrUpdateEntities serializes strings, refs, and ref 
   const auto& e = body["entities"][0];
   REQUIRE(std::string_view(e["typeName"].GetString()) == "nifi_flow_path");
   REQUIRE(std::string_view(e["attributes"]["qualifiedName"].GetString()) == "abcd-1234@my-cluster");
-  REQUIRE(std::string_view(e["attributes"]["name"].GetString()) == "ConsumeKafka, PutS3Object");
+  REQUIRE(std::string_view(e["attributes"]["name"].GetString()) == "GetFile, PutFile");
   REQUIRE(std::string_view(e["attributes"]["url"].GetString()) == "http://minifi/flow/abcd-1234");
   REQUIRE(std::string_view(e["attributes"]["nifiFlow"]["typeName"].GetString()) == "nifi_flow");
   REQUIRE(std::string_view(e["attributes"]["nifiFlow"]["uniqueAttributes"]["qualifiedName"].GetString()) == "root-uuid@my-cluster");
   REQUIRE(e["attributes"]["inputs"].Size() == 1);
-  REQUIRE(std::string_view(e["attributes"]["inputs"][0]["typeName"].GetString()) == "kafka_topic");
-  REQUIRE(std::string_view(e["attributes"]["inputs"][0]["uniqueAttributes"]["qualifiedName"].GetString()) == "orders@my-cluster");
-  REQUIRE(std::string_view(e["attributes"]["outputs"][0]["typeName"].GetString()) == "aws_s3_v2_directory");
+  REQUIRE(std::string_view(e["attributes"]["inputs"][0]["typeName"].GetString()) == "fs_path");
+  REQUIRE(std::string_view(e["attributes"]["inputs"][0]["uniqueAttributes"]["qualifiedName"].GetString()) == "/data/in@my-cluster");
+  REQUIRE(std::string_view(e["attributes"]["outputs"][0]["typeName"].GetString()) == "nifi_input_port");
   // Atlas requires a temporary negative guid on new entities; the client mints one per entity.
   REQUIRE(std::string{e["guid"].GetString()}.starts_with("-"));
 }

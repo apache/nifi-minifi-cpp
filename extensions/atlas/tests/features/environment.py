@@ -61,7 +61,7 @@ def before_scenario(context, scenario):
     common_before_scenario(context, scenario)
     if getattr(scenario, "should_skip", False):
         return
-    # Run this scenario's MiNiFi/NiFi/Kafka containers on the SHARED Atlas network so they can
+    # Run this scenario's MiNiFi/NiFi containers on the SHARED Atlas network so they can
     # resolve `atlas-shared` by name. We deliberately do NOT connect the running Atlas to the
     # per-scenario network instead: multi-homing Atlas breaks host-side access to its published
     # REST port (the daemon starts dropping/refusing the port-forwarded connections). Keeping

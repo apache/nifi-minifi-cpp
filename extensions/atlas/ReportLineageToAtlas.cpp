@@ -25,23 +25,10 @@ namespace org::apache::nifi::minifi::extensions::atlas {
 namespace {
 
 // Maps the extractor's neutral system name to the Atlas entity type this
-// reporting task chose to represent it with. Configurable systems (S3, filesystem)
-// consult the reporting task's properties before mapping.
-std::string atlasTypeFor(const Dataset& dataset, ReportLineageToAtlas::S3ModelVersion s3_version) {
-  if (dataset.system == "kafka") {
-    return "kafka_topic";
-  }
-  if (dataset.system == "s3") {
-    return s3_version == ReportLineageToAtlas::S3ModelVersion::V1 ? "aws_s3_pseudo_dir" : "aws_s3_v2_directory";
-  }
+// reporting task chose to represent it with.
+std::string atlasTypeFor(const Dataset& dataset) {
   if (dataset.system == "file") {
     return "fs_path";
-  }
-  if (dataset.system == "http") {
-    return "http_endpoint";
-  }
-  if (dataset.system == "jdbc") {
-    return "rdbms_instance";
   }
   // The remote port's real kind, agreed on by both instances so their entities merge in Atlas:
   // a SEND targets a remote input port, a RECEIVE pulls from a remote output port.
@@ -70,10 +57,9 @@ void ReportLineageToAtlas::initialize() {
   setSupportedProperties(Properties);
 }
 
-AtlasEntity ReportLineageToAtlas::datasetToEntity(const Dataset& dataset, FsPathLevel fs_path_level, S3ModelVersion s3_model_version,
-    const NamespaceResolver& namespace_resolver) {
+AtlasEntity ReportLineageToAtlas::datasetToEntity(const Dataset& dataset, FsPathLevel fs_path_level, const NamespaceResolver& namespace_resolver) {
   AtlasEntity entry;
-  entry.type_name = atlasTypeFor(dataset, s3_model_version);
+  entry.type_name = atlasTypeFor(dataset);
   entry.string_attributes = dataset.attributes;
   std::string identifier = dataset.identifier;
   if (dataset.system == "file" && fs_path_level == FsPathLevel::DIRECTORY) {
@@ -87,7 +73,7 @@ AtlasEntity ReportLineageToAtlas::datasetToEntity(const Dataset& dataset, FsPath
   const auto namespace_name = namespace_resolver.resolve(dataset.host.value_or(""));
   entry.qualified_name = identifier + "@" + namespace_name;
   // Atlas' base "Asset" trait declares `name` as mandatory. Every dataset type we emit
-  // (fs_path, kafka_topic, nifi_output_port, nifi_input_port, aws_s3_v2_*, hive_table)
+  // (fs_path, nifi_input_port, nifi_output_port)
   // inherits from Asset, so a missing name gets the whole bulk POST rejected with
   // "mandatory attribute value missing in type Asset". Use the identifier as a
   // sensible default when the extractor didn't already supply a `name`.
@@ -184,9 +170,6 @@ void ReportLineageToAtlas::onSchedule(core::reporting::ReportingTaskContext& con
     }
   }
 
-  if (auto s3_version = context.getProperty(AwsS3ModelVersion); s3_version) {
-    s3_model_version_ = (*s3_version == "v1") ? S3ModelVersion::V1 : S3ModelVersion::V2;
-  }
   if (auto path_level = context.getProperty(FilesystemPathLevel); path_level) {
     fs_path_level_ = (*path_level == "FILE") ? FsPathLevel::FILE : FsPathLevel::DIRECTORY;
   }
@@ -317,7 +300,7 @@ void ReportLineageToAtlas::onTrigger(core::reporting::ReportingTaskContext& cont
     }
     const auto& path_qn = proc_it->second.flow_path_qualified_name;
     const auto convert = [&](const Dataset& dataset) {
-      auto entry = datasetToEntity(dataset, fs_path_level_, s3_model_version_, namespace_resolver_);
+      auto entry = datasetToEntity(dataset, fs_path_level_, namespace_resolver_);
       // A remote port belongs to the NiFi on the other end, which describes it too. Atlas
       // demands Asset.name on update as well as create, so we cannot simply leave it out;
       // instead hand back the name that NiFi has already set, when it has set one.

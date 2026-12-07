@@ -3,7 +3,7 @@
 # SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 
 @MINIFI_EXTENSION_ATLAS
-Feature: Atlas reporting task emits fs_path, kafka_topic, flow-topology and site-to-site entities
+Feature: Atlas reporting task emits fs_path, flow-topology and site-to-site entities
 
   # All Atlas scenarios share ONE Atlas container (booted once in environment.py's before_all and
   # cleared between scenarios) because Atlas is heavy to cold-start. They live in a single feature
@@ -12,10 +12,8 @@ Feature: Atlas reporting task emits fs_path, kafka_topic, flow-topology and site
   # Atlas graph is wiped between scenarios (see AtlasServerContainer.clear_entities).
 
   Scenario: GetFile to PutFile produces fs_path entities with FILE-level qualified names
-    # Mirrors extensions/atlas/tests/features/baseline/nifi/file-mode/ - a GetFile -> PutFile
-    # flow produces one fs_path per input and one per output, plus a minifi_flow_path connecting
-    # them. Both processors already call session.getProvenanceReporter()->receive/send() today,
-    # so no processor-side changes are required for this scenario.
+    # A GetFile -> PutFile flow produces one fs_path per input and one per output, plus a
+    # minifi_flow_path connecting them.
     Given an Atlas server is available
     And a GetFile processor with the "Input Directory" property set to "/tmp/input"
     And a directory at "/tmp/input" has a file "hello.txt" with the content "hello-atlas"
@@ -88,10 +86,9 @@ Feature: Atlas reporting task emits fs_path, kafka_topic, flow-topology and site
     And a "minifi_queue" entity with attribute "name" equal to "queue to GenerateFlowFile/success/PutFileB" exists in Atlas within 60 seconds
 
   Scenario: MiNiFi's RPG-driven Site-to-Site produces a correlatable nifi_input_port
-    # Mirrors extensions/atlas/tests/features/baseline/nifi/file-mode-with-s2s/. A MiNiFi-side
-    # SEND to a remote NiFi input port must produce a `nifi_input_port` entity keyed on the
-    # REMOTE PORT UUID (<port-uuid>@<namespace>), because that is exactly the entity the
-    # receiving instance advertises for the same port - so Atlas merges the two and lineage
+    # A MiNiFi-side SEND to a remote NiFi input port must produce a `nifi_input_port` entity
+    # keyed on the REMOTE PORT UUID (<port-uuid>@<namespace>), because that is exactly the entity
+    # the receiving instance advertises for the same port - so Atlas merges the two and lineage
     # spans both systems. The port UUID is delivered to the extractor via the `s2s.port.id`
     # attribute stamped by SiteToSiteClient (mirroring NiFi's SiteToSiteAttributes.S2S_PORT_ID);
     # the type is `nifi_input_port` because we send to a remote *input* port (the same kind both

@@ -20,7 +20,7 @@ ExtractorDispatcher::ExtractorDispatcher() {
 DatasetReferences ExtractorDispatcher::dispatch(const provenance::ProvenanceEventRecord& event) const {
   const auto component_type = event.getComponentType();
 
-  // Pass 1: componentType regex. Most specific, e.g. a Kafka processor's provenance
+  // Pass 1: componentType regex. Most specific, e.g. a RemoteProcessGroupPort's provenance
   // event shouldn't fall through to a generic URI matcher.
   for (const auto& extractor : extractors_) {
     if (const auto pattern = extractor->componentTypePattern()) {
@@ -30,7 +30,7 @@ DatasetReferences ExtractorDispatcher::dispatch(const provenance::ProvenanceEven
     }
   }
   // Pass 2: transit URI regex, for events whose componentType we don't recognize
-  // but whose URI scheme identifies the external system (e.g. s3://, file:/).
+  // but whose URI scheme identifies the external system (e.g. file:/).
   if (const auto transit_uri = event.getTransitUri(); !transit_uri.empty()) {
     for (const auto& extractor : extractors_) {
       if (const auto pattern = extractor->transitUriPattern()) {

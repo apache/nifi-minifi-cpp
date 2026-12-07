@@ -16,10 +16,10 @@
 namespace org::apache::nifi::minifi::extensions::atlas {
 
 // Dataset is the Atlas-neutral value type an extractor emits when it recognizes a
-// provenance event. `system` names the class of external system ("kafka", "s3",
-// "file", "http", "jdbc", "site-to-site-port"); the reporting task maps `system` to
-// an Atlas entity type at emit time (kafka -> kafka_topic, s3 -> aws_s3_v2_directory,
-// etc.). `identifier` is the natural-key portion of the qualifiedName BEFORE the
+// provenance event. `system` names the class of external system ("file",
+// "site-to-site-input-port", "site-to-site-output-port"); the reporting task maps `system`
+// to an Atlas entity type at emit time (file -> fs_path, site-to-site-input-port ->
+// nifi_input_port, etc.). `identifier` is the natural-key portion of the qualifiedName BEFORE the
 // namespace suffix; `host` is used by the namespace resolver.
 struct Dataset {
   std::string system;

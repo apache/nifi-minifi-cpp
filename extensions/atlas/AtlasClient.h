@@ -20,7 +20,7 @@
 namespace org::apache::nifi::minifi::extensions::atlas {
 
 // AtlasEntity is the JSON-shaped payload passed to Atlas's bulk-entity endpoint.
-// One instance corresponds to one Atlas entity (minifi_flow, minifi_flow_path, kafka_topic,
+// One instance corresponds to one Atlas entity (minifi_flow, minifi_flow_path, fs_path,
 // etc.). type_name is the Atlas type; qualified_name is the entity's Atlas-wide unique
 // key; attributes carries the remaining typed fields. References to other entities
 // (e.g. "inputs": [{typeName, uniqueAttributes.qualifiedName}]) are represented via

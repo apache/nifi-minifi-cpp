@@ -67,14 +67,6 @@ class ReportLineageToAtlas : public core::reporting::ReportingTaskBase {
           .isRequired(true)
           .build();
 
-  EXTENSIONAPI static constexpr auto AwsS3ModelVersion =
-      core::PropertyDefinitionBuilder<2>::createProperty("AWS S3 Model Version")
-          .withDescription("Which Atlas S3 entity model to emit. v2 uses aws_s3_v2_directory; v1 uses aws_s3_pseudo_dir.")
-          .isRequired(true)
-          .withDefaultValue("v2")
-          .withAllowedValues({"v1", "v2"})
-          .build();
-
   EXTENSIONAPI static constexpr auto FilesystemPathLevel =
       core::PropertyDefinitionBuilder<2>::createProperty("Filesystem Path Level")
           .withDescription("Whether to emit one fs_path entity per file, or per containing directory.")
@@ -98,7 +90,6 @@ class ReportLineageToAtlas : public core::reporting::ReportingTaskBase {
       SSLContext,
       NiFiUrl,
       DefaultNamespace,
-      AwsS3ModelVersion,
       FilesystemPathLevel,
       ProvenanceBatchSize,
   });
@@ -112,14 +103,12 @@ class ReportLineageToAtlas : public core::reporting::ReportingTaskBase {
   void onSchedule(core::reporting::ReportingTaskContext& context) override;
   void onTrigger(core::reporting::ReportingTaskContext& context) override;
 
-  enum class S3ModelVersion { V1, V2 };
   enum class FsPathLevel { FILE, DIRECTORY };
 
   // Converts one extracted Dataset into the Atlas entity representing it, applying the
-  // path-level and S3-model-version policies and resolving the namespace. Static and
-  // public so the policy can be unit-tested without driving a whole onTrigger.
-  static AtlasEntity datasetToEntity(const Dataset& dataset, FsPathLevel fs_path_level, S3ModelVersion s3_model_version,
-      const NamespaceResolver& namespace_resolver);
+  // path-level policy and resolving the namespace. Static and public so the policy can
+  // be unit-tested without driving a whole onTrigger.
+  static AtlasEntity datasetToEntity(const Dataset& dataset, FsPathLevel fs_path_level, const NamespaceResolver& namespace_resolver);
 
   // True for the datasets that describe a port belonging to a *remote* NiFi, which that
   // NiFi also writes. Those are the only entities we share ownership of.
@@ -133,7 +122,6 @@ class ReportLineageToAtlas : public core::reporting::ReportingTaskBase {
   std::shared_ptr<controllers::SSLContextServiceInterface> ssl_context_service_;
   std::string nifi_url_;
   NamespaceResolver namespace_resolver_;
-  S3ModelVersion s3_model_version_ = S3ModelVersion::V2;
   FsPathLevel fs_path_level_ = FsPathLevel::DIRECTORY;
   std::size_t provenance_batch_size_ = 1000;  // 0 means unlimited
 

@@ -8,7 +8,7 @@ Atlas is heavy (HBase + Solr + Kafka + its own server, ~90s cold start), so the 
 behave suite - merged into one feature file - shares ONE container from
 `adamdebreceni/atlas:2.5.0` (see extensions/atlas/tests/features/README.md for how the
 image is built). `environment.py` deploys it once in `before_all` on a persistent network,
-runs every scenario's MiNiFi/NiFi/Kafka containers on that same network, and clears its
+runs every scenario's MiNiFi/NiFi containers on that same network, and clears its
 entities between scenarios (`clear_entities()`) instead of restarting it. `deploy()` starts
 the container via the shared `LinuxContainer` base, resolves the Docker-assigned (ephemeral)
 REST host port, then polls `/api/atlas/admin/status` until ACTIVE (up to
@@ -154,10 +154,10 @@ class AtlasServerContainer(LinuxContainer):
         """Soft-delete every entity in Atlas so the next scenario starts from a clean graph.
 
         Scenarios reuse the one shared Atlas, so entities from a prior scenario would otherwise
-        linger and satisfy by-name assertions (e.g. nifi_flow name='MiNiFi Flow') spuriously.
+        linger and satisfy by-name assertions (e.g. minifi_flow name='MiNiFi Flow') spuriously.
         We page basic-search over the `Referenceable` supertype - the root of every entity type
-        the suite creates (nifi_flow/nifi_flow_path/nifi_queue/nifi_input_port/fs_path/
-        kafka_topic) - and bulk-delete the collected guids.
+        the suite creates (minifi_flow/minifi_flow_path/minifi_queue/nifi_input_port/fs_path) -
+        and bulk-delete the collected guids.
         """
         guids = self._all_entity_guids()
         if not guids:

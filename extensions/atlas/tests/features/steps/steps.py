@@ -69,7 +69,6 @@ def configure_atlas_reporting_task(context: MinifiTestContext, reporting_task_na
     reporting_task.add_property("NiFi URL for Atlas", f"http://minifi-{context.scenario_id}:8080/nifi")
     reporting_task.add_property("Default Metadata Namespace", context.scenario_id)
     reporting_task.add_property("Filesystem Path Level", "FILE")
-    reporting_task.add_property("AWS S3 Model Version", "v2")
 
 
 # --- Assertions -----------------------------------------------------------------------------------
