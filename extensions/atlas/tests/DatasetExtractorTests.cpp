@@ -3,9 +3,11 @@
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 
 #include "ExtractorDispatcher.h"
+#include "extractors/FilePathExtractor.h"
 #include "provenance/Provenance.h"
 #include "unit/Catch.h"
 #include "utils/Id.h"
+#include "utils/file/PathUtils.h"
 
 namespace org::apache::nifi::minifi::extensions::atlas::test {
 
@@ -65,6 +67,62 @@ TEST_CASE("Unrecognized event returns empty refs", "[atlas][extractor]") {
   auto event = make(provenance::ProvenanceEventRecord::ATTRIBUTES_MODIFIED, "UpdateAttribute", "");
   const auto refs = dispatcher.dispatch(*event);
   REQUIRE(refs.empty());
+}
+
+
+TEST_CASE("FilePath extractor decodes the percent-encoding of pathToUri", "[atlas][extractor][file]") {
+  const auto transit_uri = utils::file::genericPathToUri("/data/my file.txt", utils::file::PathFlavor::Posix);
+  REQUIRE(transit_uri == "file:///data/my%20file.txt");
+
+  ExtractorDispatcher dispatcher;
+  auto event = make(provenance::ProvenanceEventRecord::SEND, "PutFile", *transit_uri);
+
+  const auto refs = dispatcher.dispatch(*event);
+  REQUIRE(refs.outputs.size() == 1);
+  CHECK(refs.outputs[0].identifier == "/data/my file.txt");
+  CHECK(refs.outputs[0].attributes.at("path") == "/data/my file.txt");
+  CHECK(refs.outputs[0].host == "localhost");
+}
+
+TEST_CASE("FilePath extractor keeps the host of a UNC path", "[atlas][extractor][file]") {
+  const auto transit_uri = utils::file::genericPathToUri("//server/share/x.txt", utils::file::PathFlavor::Windows);
+  REQUIRE(transit_uri == "file://server/share/x.txt");
+
+  ExtractorDispatcher dispatcher;
+  auto event = make(provenance::ProvenanceEventRecord::SEND, "PutFile", *transit_uri);
+
+  const auto refs = dispatcher.dispatch(*event);
+  REQUIRE(refs.outputs.size() == 1);
+  CHECK(refs.outputs[0].identifier == "/share/x.txt");
+  CHECK(refs.outputs[0].host == "server");
+}
+
+TEST_CASE("FilePath extractor splits file URIs into host and path", "[atlas][extractor][file]") {
+  using extractors::FilePathExtractor;
+  const auto check = [](std::string_view uri, std::string_view host, std::string_view path) {
+    const auto parsed = FilePathExtractor::parseFileUri(uri);
+    REQUIRE(parsed);
+    CHECK(parsed->host == host);
+    CHECK(parsed->path == path);
+  };
+  check("file:/data/a.txt", "localhost", "/data/a.txt");
+  check("file:///data/a.txt", "localhost", "/data/a.txt");
+  check("file://localhost/data/a.txt", "localhost", "/data/a.txt");
+  // a POSIX path that itself starts with "//" keeps both slashes
+  check("file:////data/a.txt", "localhost", "//data/a.txt");
+  check("file:///C:/data/a.txt", "localhost", "/C:/data/a.txt");
+  check("file:///data/%C3%A9t%C3%A9.txt", "localhost", "/data/\xC3\xA9t\xC3\xA9.txt");
+  // decoded once only
+  check("file:///data/100%2525.txt", "localhost", "/data/100%25.txt");
+  // a '%' that does not start an escape is kept as is
+  check("file:///data/100%.txt", "localhost", "/data/100%.txt");
+  check("file:///data/a%2.txt", "localhost", "/data/a%2.txt");
+  check("file:///data/a.txt?query#fragment", "localhost", "/data/a.txt");
+  check("file:///data/a%3Fb%23c.txt", "localhost", "/data/a?b#c.txt");
+
+  CHECK_FALSE(FilePathExtractor::parseFileUri("file://server"));
+  CHECK_FALSE(FilePathExtractor::parseFileUri("file:"));
+  CHECK_FALSE(FilePathExtractor::parseFileUri("http://host/data/a.txt"));
 }
 
 }  // namespace org::apache::nifi::minifi::extensions::atlas::test
