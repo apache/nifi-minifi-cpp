@@ -48,4 +48,24 @@ TEST_CASE("NamespaceResolver ignores empty patterns/names", "[atlas][namespace]"
   REQUIRE(resolver.resolve("host.prod.example.com") == "default-ns");
 }
 
+
+TEST_CASE("NamespaceResolver splits regexes on any whitespace, newlines included", "[atlas][namespace]") {
+  NamespaceResolver resolver;
+  resolver.setDefaultNamespace("default-ns");
+  // e.g. a YAML block scalar listing one pattern per line
+  resolver.addRuleFromWhitespaceList("prod", ".*\\.prod\\.example\\.com\n192\\.168\\.[0-9]+\\.[0-9]+\r\n\tkafka-[0-9]+\n");
+
+  CHECK(resolver.resolve("kafka.prod.example.com") == "prod");
+  CHECK(resolver.resolve("192.168.1.42") == "prod");
+  CHECK(resolver.resolve("kafka-3") == "prod");
+  CHECK(resolver.resolve("kafka.dev.example.com") == "default-ns");
+}
+
+TEST_CASE("NamespaceResolver ignores a whitespace-only pattern list", "[atlas][namespace]") {
+  NamespaceResolver resolver;
+  resolver.setDefaultNamespace("default-ns");
+  resolver.addRuleFromWhitespaceList("prod", " \n\t ");
+  CHECK(resolver.resolve("anything") == "default-ns");
+}
+
 }  // namespace org::apache::nifi::minifi::extensions::atlas::test

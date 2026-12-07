@@ -3,9 +3,10 @@
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 #include "NamespaceResolver.h"
 
-#include <cctype>
+#include <string>
+#include <string_view>
 #include <utility>
-#include "utils/StringUtils.h"
+#include <vector>
 
 namespace org::apache::nifi::minifi::extensions::atlas {
 
@@ -17,12 +18,26 @@ void NamespaceResolver::addRule(std::string namespace_name, std::vector<std::reg
 }
 
 void NamespaceResolver::addRuleFromWhitespaceList(std::string namespace_name, std::string_view whitespace_separated_regexes) {
+  // Any whitespace separates two regexes, including newlines and tabs, the same as NiFi's
+  // split("\\s"): a YAML block scalar with one pattern per line is the natural way to write a list.
+  static constexpr std::string_view whitespace = " \t\n\v\f\r";
   std::vector<std::regex> patterns;
-  for (const auto& raw : utils::string::splitAndTrimRemovingEmpty(whitespace_separated_regexes, " ")) {
+  auto remaining = whitespace_separated_regexes;
+  while (true) {
+    const auto token_start = remaining.find_first_not_of(whitespace);
+    if (token_start == std::string_view::npos) {
+      break;
+    }
+    remaining.remove_prefix(token_start);
+    const auto token_end = remaining.find_first_of(whitespace);
     // A malformed regex throws std::regex_error at construction. That is a configuration
     // bug, and ReportLineageToAtlas::onSchedule catches it to report which dynamic
     // property is at fault before failing the schedule.
-    patterns.emplace_back(raw);
+    patterns.emplace_back(std::string{remaining.substr(0, token_end)});
+    if (token_end == std::string_view::npos) {
+      break;
+    }
+    remaining.remove_prefix(token_end);
   }
   addRule(std::move(namespace_name), std::move(patterns));
 }

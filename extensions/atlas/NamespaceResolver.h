@@ -13,8 +13,8 @@ namespace org::apache::nifi::minifi::extensions::atlas {
 
 // Maps a hostname (extracted from a transit URI) to an Atlas metadata namespace
 // string. Mirrors NiFi's RegexNamespaceResolver: for each dynamic property named
-// hostnamePattern.<namespaceName>, the value is a whitespace-separated list of
-// regexes. If any regex matches the host, the resolver returns <namespaceName>.
+// hostnamePattern.<namespaceName>, the value is a whitespace-separated (newlines
+// included) list of regexes. If any regex matches the host, the resolver returns <namespaceName>.
 // Otherwise it returns the configured default namespace.
 //
 // The '@' delimiter that appears in every Atlas qualifiedName ("<id>@<ns>") is
@@ -26,7 +26,8 @@ class NamespaceResolver {
   // ordering — an empty pattern list should be filtered by the caller).
   void addRule(std::string namespace_name, std::vector<std::regex> patterns);
 
-  // Convenience: parse "  a\.example\.com  b\.example\.com " into two regexes.
+  // Convenience: parse "  a\.example\.com  b\.example\.com " into two regexes. Any whitespace,
+  // newlines and tabs included, separates two regexes.
   void addRuleFromWhitespaceList(std::string namespace_name, std::string_view whitespace_separated_regexes);
 
   void setDefaultNamespace(std::string default_ns) { default_namespace_ = std::move(default_ns); }
