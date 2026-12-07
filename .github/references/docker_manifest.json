@@ -509,8 +509,8 @@
                         },
                         "Provenance Batch Size": {
                             "name": "Provenance Batch Size",
-                            "description": "Maximum number of provenance events to consume per trigger.",
-                            "validator": "VALID",
+                            "description": "Maximum number of provenance events to consume per trigger. 0 means unlimited.",
+                            "validator": "NON_NEGATIVE_INTEGER_VALIDATOR",
                             "required": "true",
                             "sensitive": "false",
                             "expressionLanguageScope": "NONE",

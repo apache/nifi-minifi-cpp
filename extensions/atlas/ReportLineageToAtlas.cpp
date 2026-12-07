@@ -4,6 +4,7 @@
 #include "ReportLineageToAtlas.h"
 
 #include <algorithm>
+#include <limits>
 #include <regex>
 #include <string>
 #include <string_view>
@@ -190,14 +191,17 @@ void ReportLineageToAtlas::onSchedule(core::reporting::ReportingTaskContext& con
     fs_path_level_ = (*path_level == "FILE") ? FsPathLevel::FILE : FsPathLevel::DIRECTORY;
   }
   if (auto batch_size = context.getProperty(ProvenanceBatchSize); batch_size) {
-    if (const auto parsed = parsing::parseIntegral<std::size_t>(*batch_size)) {
-      provenance_batch_size_ = *parsed;
+    const auto parsed = parsing::parseIntegral<std::size_t>(*batch_size);
+    if (!parsed) {
+      throw Exception(PROCESS_SCHEDULE_EXCEPTION, "Invalid Provenance Batch Size '" + *batch_size + "', it must be a non-negative integer");
     }
+    provenance_batch_size_ = *parsed;
   }
 
   type_defs_registered_ = false;
   logger_->log_info("ReportLineageToAtlas scheduled: atlas={} namespace={} batch={} paths={}",
-      atlas_base_urls_.front(), namespace_resolver_.defaultNamespace(), provenance_batch_size_,
+      atlas_base_urls_.front(), namespace_resolver_.defaultNamespace(),
+      provenance_batch_size_ == 0 ? std::string{"unlimited"} : std::to_string(provenance_batch_size_),
       fs_path_level_ == FsPathLevel::DIRECTORY ? "DIRECTORY" : "FILE");
 }
 
@@ -274,7 +278,8 @@ void ReportLineageToAtlas::onTrigger(core::reporting::ReportingTaskContext& cont
     cursor = repo->cursorFromString("");
   }
 
-  auto batch_result = repo->getEvents(provenance_batch_size_, cursor.get());
+  const auto max_events = provenance_batch_size_ == 0 ? std::numeric_limits<std::size_t>::max() : provenance_batch_size_;
+  auto batch_result = repo->getEvents(max_events, cursor.get());
   if (!batch_result) {
     logger_->log_error("Failed to read provenance events: {}", batch_result.error());
     context.yield();

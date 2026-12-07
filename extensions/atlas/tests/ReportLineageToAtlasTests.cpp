@@ -181,4 +181,19 @@ TEST_CASE("A well-formed hostnamePattern schedules cleanly", "[atlas]") {
   REQUIRE_NOTHROW(task.onSchedule(context));
 }
 
+
+TEST_CASE("A malformed Provenance Batch Size fails scheduling", "[atlas]") {
+  auto task = makeTask();
+  auto context = makeMinimalContext();
+  context.setProperty(std::string{ReportLineageToAtlas::ProvenanceBatchSize.name}, "lots");
+  REQUIRE_THROWS_WITH(task.onSchedule(context), Catch::Matchers::ContainsSubstring("Provenance Batch Size"));
+}
+
+TEST_CASE("A Provenance Batch Size of 0 (unlimited) schedules cleanly", "[atlas]") {
+  auto task = makeTask();
+  auto context = makeMinimalContext();
+  context.setProperty(std::string{ReportLineageToAtlas::ProvenanceBatchSize.name}, "0");
+  REQUIRE_NOTHROW(task.onSchedule(context));
+}
+
 }  // namespace org::apache::nifi::minifi::extensions::atlas::test

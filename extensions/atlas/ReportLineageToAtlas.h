@@ -14,6 +14,7 @@
 #include "NamespaceResolver.h"
 #include "core/PropertyDefinitionBuilder.h"
 #include "core/reporting/ReportingTaskBase.h"
+#include "minifi-cpp/core/PropertyValidator.h"
 #include "minifi-cpp/controllers/SSLContextServiceInterface.h"
 
 namespace org::apache::nifi::minifi::extensions::atlas {
@@ -84,8 +85,9 @@ class ReportLineageToAtlas : public core::reporting::ReportingTaskBase {
 
   EXTENSIONAPI static constexpr auto ProvenanceBatchSize =
       core::PropertyDefinitionBuilder<>::createProperty("Provenance Batch Size")
-          .withDescription("Maximum number of provenance events to consume per trigger.")
+          .withDescription("Maximum number of provenance events to consume per trigger. 0 means unlimited.")
           .isRequired(true)
+          .withValidator(core::StandardPropertyValidators::UNSIGNED_INTEGER_VALIDATOR)
           .withDefaultValue("1000")
           .build();
 
@@ -133,7 +135,7 @@ class ReportLineageToAtlas : public core::reporting::ReportingTaskBase {
   NamespaceResolver namespace_resolver_;
   S3ModelVersion s3_model_version_ = S3ModelVersion::V2;
   FsPathLevel fs_path_level_ = FsPathLevel::DIRECTORY;
-  std::size_t provenance_batch_size_ = 1000;
+  std::size_t provenance_batch_size_ = 1000;  // 0 means unlimited
 
   // Persistent across triggers.
   ExtractorDispatcher extractor_dispatcher_;
