@@ -473,10 +473,11 @@ TEST_CASE("InvokeHTTP Yield On Relationships") {
 TEST_CASE("InvokeHTTP Yield On Relationships parsing") {
   using processors::invoke_http::parseYieldOnRelationships;
   using processors::InvokeHTTP;
-  CHECK(parseYieldOnRelationships("") == std::vector<core::Relationship>{});
-  CHECK(parseYieldOnRelationships(" failure ,retry") == std::vector<core::Relationship>{InvokeHTTP::RelFailure, InvokeHTTP::RelRetry});
-  CHECK(parseYieldOnRelationships("no retry") == std::vector<core::Relationship>{InvokeHTTP::RelNoRetry});
-  CHECK(parseYieldOnRelationships("Failure,NO RETRY") == std::vector<core::Relationship>{InvokeHTTP::RelFailure, InvokeHTTP::RelNoRetry});
+
+  CHECK(parseYieldOnRelationships("").value().empty());
+  CHECK(parseYieldOnRelationships(" failure ,retry") == std::vector{gsl::make_not_null(&InvokeHTTP::RelFailure), gsl::make_not_null(&InvokeHTTP::RelRetry)});
+  CHECK(parseYieldOnRelationships("no retry") == std::vector{gsl::make_not_null(&InvokeHTTP::RelNoRetry)});
+  CHECK(parseYieldOnRelationships("Failure,NO RETRY") == std::vector{gsl::make_not_null(&InvokeHTTP::RelFailure), gsl::make_not_null(&InvokeHTTP::RelNoRetry)});
   CHECK_FALSE(parseYieldOnRelationships("success"));
   CHECK_FALSE(parseYieldOnRelationships("response"));
   CHECK_FALSE(parseYieldOnRelationships("failure,bogus"));

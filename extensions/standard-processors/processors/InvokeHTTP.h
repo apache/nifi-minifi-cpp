@@ -61,7 +61,7 @@ class YieldOnRelationshipsValidator final : public core::PropertyValidator {
 
 inline constexpr auto YIELD_ON_RELATIONSHIPS_VALIDATOR = YieldOnRelationshipsValidator{};
 
-std::expected<std::vector<core::Relationship>, std::error_code> parseYieldOnRelationships(std::string_view input);
+std::expected<std::vector<gsl::not_null<const core::RelationshipDefinition*>>, std::error_code> parseYieldOnRelationships(std::string_view input);
 
 class HttpClientStore {
  public:
@@ -372,7 +372,7 @@ class InvokeHTTP : public core::ProcessorImpl {
   bool follow_redirects_ = false;
   std::optional<std::string> content_type_;
   invoke_http::InvalidHTTPHeaderFieldHandlingOption invalid_http_header_field_handling_strategy_{};
-  std::vector<core::Relationship> yield_on_relationships_;
+  std::vector<gsl::not_null<const core::RelationshipDefinition*>> yield_on_relationships_;
   std::unique_ptr<invoke_http::HttpClientStore> client_queue_;
 };
 

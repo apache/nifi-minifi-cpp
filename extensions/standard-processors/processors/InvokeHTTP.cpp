@@ -84,12 +84,12 @@ bool invoke_http::DataTransferSpeedValidator::validate(const std::string_view in
   return parseDataTransferSpeed(input).has_value();
 }
 
-std::expected<std::vector<core::Relationship>, std::error_code> invoke_http::parseYieldOnRelationships(const std::string_view input) {
-  static constexpr auto yieldable_relationships = std::array{InvokeHTTP::RelFailure, InvokeHTTP::RelNoRetry, InvokeHTTP::RelRetry};
-  std::vector<core::Relationship> relationships;
+std::expected<std::vector<gsl::not_null<const core::RelationshipDefinition*>>, std::error_code> invoke_http::parseYieldOnRelationships(const std::string_view input) {
+  static constexpr auto yieldable_relationships = std::array{&InvokeHTTP::RelFailure, &InvokeHTTP::RelNoRetry, &InvokeHTTP::RelRetry};
+  std::vector<gsl::not_null<const core::RelationshipDefinition*>> relationships;
   for (const auto& name : utils::string::splitAndTrimRemovingEmpty(input, ",")) {
     const auto it = std::ranges::find_if(yieldable_relationships,
-        [&name](const core::RelationshipDefinition& relationship) { return utils::string::equalsIgnoreCase(relationship.name, name); });
+        [&name](const auto relationship) { return utils::string::equalsIgnoreCase(relationship->name, name); });
     if (it == yieldable_relationships.end()) {
       return std::unexpected{core::ParsingErrorCode::GeneralParsingError};
     }
@@ -375,7 +375,7 @@ void InvokeHTTP::onTriggerWithClient(core::ProcessContext& context, core::Proces
 
 void InvokeHTTP::transfer(core::ProcessContext& context, core::ProcessSession& session, const std::shared_ptr<core::FlowFile>& flow_file,
     const core::Relationship& relationship) const {
-  if (std::ranges::contains(yield_on_relationships_, relationship)) {
+  if (std::ranges::any_of(yield_on_relationships_, [&relationship](const auto& rel) -> bool { return rel->name == relationship.getName(); })) {
     context.yield();
   }
   session.transfer(flow_file, relationship);
