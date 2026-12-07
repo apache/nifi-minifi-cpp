@@ -94,6 +94,7 @@ Processors:
     yield period: 100 ms
     run duration nanos: 0
     auto-terminated relationships list:
+      - success
     Properties:
       Batch Size: 3
 Connections:
@@ -108,15 +109,29 @@ Controller Services:
 )";
 
 // A nested process group wired through an input port and an output port, which is what
-// MiNiFi actually uses ports for.
+// MiNiFi actually uses ports for. The output port is consumed by a root-level Sink, since every
+// relationship (a port's included) has to be terminated.
 const char* yamlConfigWithNestedPorts =
     R"(
 MiNiFi Config Version: 3
 Flow Controller:
   name: MiNiFi Flow
   id: 2438e3c8-015a-1000-79ca-83af40ec1990
-Processors: []
-Connections: []
+Processors:
+  - id: 7c1e4b1a-3f0c-4f5e-9a51-0b7f9a0f2c11
+    name: Sink
+    class: org.apache.nifi.minifi.processors.UpdateAttribute
+    scheduling strategy: EVENT_DRIVEN
+    auto-terminated relationships list:
+    - success
+    - failure
+Connections:
+  - name: out/success/Sink
+    id: 9d4b6e2c-1a7f-4c3d-8e5b-2f6a7c8d9e01
+    source id: 46dd8c65-8255-4980-8b7e-4381da00867a
+    source relationship names:
+    - success
+    destination id: 7c1e4b1a-3f0c-4f5e-9a51-0b7f9a0f2c11
 Controller Services: []
 Remote Process Groups: []
 Process Groups:
@@ -358,7 +373,7 @@ TEST_CASE("FlowController::getFlowTopology reports ports as ordinary processors"
   // A Port is a ForwardingNode at runtime, exactly like a Funnel, and MiNiFi has no
   // site-to-site server, so a port is never an external interface. Reporting it as a
   // node keeps the path through it continuous instead of splitting it in two.
-  REQUIRE(topology.processors.size() == 3);
+  REQUIRE(topology.processors.size() == 4);
 
   const auto by_name = [&topology](std::string_view name) {
     return std::ranges::find_if(topology.processors, [name](const auto& processor) { return processor.name == name; });
@@ -366,20 +381,25 @@ TEST_CASE("FlowController::getFlowTopology reports ports as ordinary processors"
   const auto in = by_name("in");
   const auto out = by_name("out");
   const auto update = by_name("UpdateAttribute");
+  const auto sink = by_name("Sink");
   REQUIRE(in != topology.processors.end());
   REQUIRE(out != topology.processors.end());
   REQUIRE(update != topology.processors.end());
+  REQUIRE(sink != topology.processors.end());
   REQUIRE(in->type == "Port");
   REQUIRE(out->type == "Port");
   REQUIRE(update->type == "UpdateAttribute");
 
-  // Both connections survive with the ports as endpoints, so the chain is walkable.
-  REQUIRE(topology.connections.size() == 2);
+  // All connections survive with the ports as endpoints, so the chain is walkable.
+  REQUIRE(topology.connections.size() == 3);
   REQUIRE(std::ranges::any_of(topology.connections, [&](const auto& connection) {
     return connection.source_uuid == in->uuid && connection.destination_uuid == update->uuid;
   }));
   REQUIRE(std::ranges::any_of(topology.connections, [&](const auto& connection) {
     return connection.source_uuid == update->uuid && connection.destination_uuid == out->uuid;
+  }));
+  REQUIRE(std::ranges::any_of(topology.connections, [&](const auto& connection) {
+    return connection.source_uuid == out->uuid && connection.destination_uuid == sink->uuid;
   }));
 }
 

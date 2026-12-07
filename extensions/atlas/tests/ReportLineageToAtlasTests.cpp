@@ -3,6 +3,7 @@
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -11,6 +12,7 @@
 #include "catch2/matchers/catch_matchers_string.hpp"
 #include "core/Processor.h"
 #include "core/logging/LoggerFactory.h"
+#include "properties/Configure.h"
 #include "unit/Catch.h"
 #include "unit/ReportingTaskUtils.h"
 #include "utils/PropertyErrors.h"
@@ -52,6 +54,7 @@ class TestReportingTaskContext : public core::reporting::ReportingTaskContext {
   uint8_t getMaxConcurrentTasks() const override { return 1; }
   core::reporting::FlowTopology getFlowTopology() const override { return {}; }
   void yield() override {}
+  gsl::not_null<Configure*> getConfiguration() const override { return gsl::make_not_null(configuration_.get()); }
 
   void setProperty(std::string name, std::string value) { properties_.insert_or_assign(std::move(name), std::move(value)); }
   void setDynamicProperty(std::string name, std::string value) { dynamic_properties_.insert_or_assign(std::move(name), std::move(value)); }
@@ -59,6 +62,7 @@ class TestReportingTaskContext : public core::reporting::ReportingTaskContext {
  private:
   std::map<std::string, std::string> properties_;
   std::map<std::string, std::string> dynamic_properties_;
+  std::shared_ptr<Configure> configuration_ = std::make_shared<ConfigureImpl>();
 };
 
 ReportLineageToAtlas makeTask() {
