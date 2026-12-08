@@ -160,7 +160,7 @@ The following are only required when building with `-DMINIFI_RUST=ON` (e.g. for 
 
 * Rust toolchain 1.95 or greater, including `cargo` and `rustc` -- it is recommended to install it using [rustup](https://rustup.rs/)
 * libclang -- required by [bindgen](https://github.com/rust-lang/rust-bindgen) to generate the Rust bindings of the MiNiFi C API
-  * Linux: the libclang development package, e.g. `apt install libclang-dev clang` on Aptitude based distributions or `dnf install clang clang-devel` on rpm-based distributions
+  * Linux: the libclang development package, e.g. `apt install libclang-dev` on Aptitude based distributions or `dnf install clang clang-devel` on rpm-based distributions
   * macOS: `brew install llvm`
   * Windows: LLVM, e.g. `choco install llvm`, or the "C++ Clang tools for Windows" component of Visual Studio
 

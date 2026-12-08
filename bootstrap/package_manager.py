@@ -158,7 +158,7 @@ class AptPackageManager(UnixPackageManager):
             replace_dict={
                 "libarchive": {"liblzma-dev"},
                 "python": {"libpython3-dev"},
-                "rust_toolchain": {"curl", "libclang-dev", "clang"},
+                "rust_toolchain": {"curl", "libclang-dev"},
             },
         )
 

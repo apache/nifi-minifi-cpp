@@ -4,7 +4,7 @@
 
 # .github/workflows/compiler-support.yml
 
-name: 'Check supported Compilers'
+name: 'Check Supported Compilers'
 
 on:
   workflow_dispatch:
@@ -26,7 +26,7 @@ jobs:
       - name: 'Checkout repository code'
         uses: actions/checkout@v6
 
-      - name: 'Build Project with ${{ matrix.platform.id }}'
+      - name: 'Build project with ${{ matrix.platform.id }}'
         run: |
           docker build \
             --build-arg BASE_IMAGE=${{ matrix.platform.base_image }} \
@@ -49,7 +49,7 @@ jobs:
       - name: 'Checkout repository code'
         uses: actions/checkout@v6
 
-      - name: 'Build Project with ${{ matrix.platform.id }}'
+      - name: 'Build project with ${{ matrix.platform.id }}'
         run: |
           docker build \
             --build-arg BASE_IMAGE=${{ matrix.platform.base_image }} \
