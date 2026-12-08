@@ -21,6 +21,7 @@ gsl::not_null<std::unique_ptr<SiteToSitePeer>> createStreamingPeer(const SiteToS
 }
 
 void setCommonConfigurationOptions(SiteToSiteClient& client, const SiteToSiteClientConfiguration &client_configuration) {
+  client.setPortName(client_configuration.getPortName());
   client.setSSLContextService(client_configuration.getSecurityContext());
   client.setUseCompression(client_configuration.getUseCompression());
   if (client_configuration.getBatchCount()) {

@@ -23,6 +23,9 @@ namespace {
 // entity on this id so it merges with the entity the receiving instance advertises for the
 // same port. Matches NiFi's SiteToSiteAttributes.S2S_PORT_ID.
 constexpr std::string_view S2S_PORT_ID_ATTRIBUTE = "s2s.port.id";
+// The name the remote instance gives that port, when known, so lineage reporting can describe
+// the port the way the remote instance does without asking anyone.
+constexpr std::string_view S2S_PORT_NAME_ATTRIBUTE = "s2s.port.name";
 }  // namespace
 
 std::optional<SiteToSiteResponse> SiteToSiteClient::readResponse(const std::shared_ptr<Transaction>& /*transaction*/) {
@@ -148,6 +151,9 @@ bool SiteToSiteClient::transferFlowFiles(core::ProcessContext& context, core::Pr
       std::string transit_uri = peer_->getURL() + "/" + flow->getUUIDStr();
       std::string details = "urn:nifi:" + flow->getUUIDStr() + "Remote Host=" + peer_->getHostName();
       flow->setAttribute(S2S_PORT_ID_ATTRIBUTE, getPortId().to_string());
+      if (port_name_) {
+        flow->setAttribute(S2S_PORT_NAME_ATTRIBUTE, *port_name_);
+      }
       session.getProvenanceReporter()->send(*flow, transit_uri, details, std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time));
       session.remove(flow);
 
@@ -721,6 +727,9 @@ std::pair<uint64_t, uint64_t> SiteToSiteClient::readFlowFiles(const std::shared_
     std::string transitUri = peer_->getURL() + "/" + source_identifier;
     std::string details = "urn:nifi:" + source_identifier + "Remote Host=" + peer_->getHostName();
     flow_file->setAttribute(S2S_PORT_ID_ATTRIBUTE, getPortId().to_string());
+    if (port_name_) {
+      flow_file->setAttribute(S2S_PORT_NAME_ATTRIBUTE, *port_name_);
+    }
     session.getProvenanceReporter()->receive(*flow_file, transitUri, source_identifier, details, std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time));
     session.transfer(flow_file, relation);
 
