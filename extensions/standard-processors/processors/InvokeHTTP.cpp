@@ -5,6 +5,8 @@
 #include "InvokeHTTP.h"
 
 #include <cinttypes>
+#include <algorithm>
+#include <array>
 #include <functional>
 #include <memory>
 #include <string>
@@ -82,6 +84,24 @@ bool invoke_http::DataTransferSpeedValidator::validate(const std::string_view in
   return parseDataTransferSpeed(input).has_value();
 }
 
+std::expected<std::vector<gsl::not_null<const core::RelationshipDefinition*>>, std::error_code> invoke_http::parseYieldOnRelationships(const std::string_view input) {
+  static constexpr auto yieldable_relationships = std::array{&InvokeHTTP::RelFailure, &InvokeHTTP::RelNoRetry, &InvokeHTTP::RelRetry};
+  std::vector<gsl::not_null<const core::RelationshipDefinition*>> relationships;
+  for (const auto& name : utils::string::splitAndTrimRemovingEmpty(input, ",")) {
+    const auto it = std::ranges::find_if(yieldable_relationships,
+        [&name](const auto relationship) { return utils::string::equalsIgnoreCase(relationship->name, name); });
+    if (it == yieldable_relationships.end()) {
+      return std::unexpected{core::ParsingErrorCode::GeneralParsingError};
+    }
+    relationships.emplace_back(*it);
+  }
+  return relationships;
+}
+
+bool invoke_http::YieldOnRelationshipsValidator::validate(const std::string_view input) const {
+  return parseYieldOnRelationships(input).has_value();
+}
+
 
 std::string InvokeHTTP::DefaultContentType = "application/octet-stream";
 
@@ -128,6 +148,10 @@ void InvokeHTTP::setupMembersFromProperties(const core::ProcessContext& context)
   penalize_no_retry_ = (context.getProperty(PenalizeOnNoRetry) | utils::andThen(parsing::parseBool)).value_or(false);
 
   invalid_http_header_field_handling_strategy_ = utils::parseEnumProperty<invoke_http::InvalidHTTPHeaderFieldHandlingOption>(context, InvalidHTTPHeaderFieldHandlingStrategy);
+  yield_on_relationships_.clear();
+  if (const auto yield_on_relationships = context.getProperty(YieldOnRelationships)) {
+    yield_on_relationships_ = invoke_http::parseYieldOnRelationships(*yield_on_relationships) | utils::orThrow("Invalid Yield On Relationships");
+  }
 
   put_response_body_in_attribute_ = context.getProperty(PutResponseBodyInAttribute) | utils::toOptional();
   if (put_response_body_in_attribute_ && put_response_body_in_attribute_->empty()) {
@@ -245,7 +269,7 @@ void InvokeHTTP::onTrigger(core::ProcessContext& context, core::ProcessSession& 
   auto url = context.getProperty(URL, flow_file.get());
   if (!url || url->empty()) {
     logger_->log_error("InvokeHTTP -- URL is empty, transferring to failure");
-    session.transfer(flow_file, RelFailure);
+    transfer(context, session, flow_file, RelFailure);
     return;
   }
 
@@ -298,7 +322,7 @@ void InvokeHTTP::onTriggerWithClient(core::ProcessContext& context, core::Proces
 
   const auto append_header = [&](const std::string& key, const std::string& value) { client.setRequestHeader(key, value); };
   if (!appendHeaders(*flow_file, append_header)) {
-    session.transfer(flow_file, RelFailure);
+    transfer(context, session, flow_file, RelFailure);
     return;
   }
 
@@ -345,8 +369,16 @@ void InvokeHTTP::onTriggerWithClient(core::ProcessContext& context, core::Proces
     route(flow_file, response_flow, session, context, is_success, http_code);
   } else {
     session.penalize(flow_file);
-    session.transfer(flow_file, RelFailure);
+    transfer(context, session, flow_file, RelFailure);
   }
+}
+
+void InvokeHTTP::transfer(core::ProcessContext& context, core::ProcessSession& session, const std::shared_ptr<core::FlowFile>& flow_file,
+    const core::Relationship& relationship) const {
+  if (std::ranges::any_of(yield_on_relationships_, [&relationship](const auto& rel) -> bool { return rel->name == relationship.getName(); })) {
+    context.yield();
+  }
+  session.transfer(flow_file, relationship);
 }
 
 void InvokeHTTP::route(const std::shared_ptr<core::FlowFile>& request, const std::shared_ptr<core::FlowFile>& response, core::ProcessSession& session,
@@ -379,7 +411,7 @@ void InvokeHTTP::route(const std::shared_ptr<core::FlowFile>& request, const std
   } else if (status_code / 100 == 5) {
     if (request != nullptr) {
       session.penalize(request);
-      session.transfer(request, RelRetry);
+      transfer(context, session, request, RelRetry);
     }
     // 1xx, 3xx, 4xx -> NO RETRY
   } else {
@@ -387,7 +419,7 @@ void InvokeHTTP::route(const std::shared_ptr<core::FlowFile>& request, const std
       if (penalize_no_retry_) {
         session.penalize(request);
       }
-      session.transfer(request, RelNoRetry);
+      transfer(context, session, request, RelNoRetry);
     }
   }
 }
