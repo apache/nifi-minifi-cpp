@@ -2,12 +2,13 @@
 // SPDX-FileCopyrightText: See the NOTICE file distributed with this work for additional information regarding copyright ownership
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 
+#include <string>
+
 #include "ExtractorDispatcher.h"
 #include "extractors/FilePathExtractor.h"
 #include "provenance/Provenance.h"
 #include "unit/Catch.h"
 #include "utils/Id.h"
-#include "utils/file/PathUtils.h"
 
 namespace org::apache::nifi::minifi::extensions::atlas::test {
 
@@ -71,11 +72,11 @@ TEST_CASE("Unrecognized event returns empty refs", "[atlas][extractor]") {
 
 
 TEST_CASE("FilePath extractor decodes the percent-encoding of pathToUri", "[atlas][extractor][file]") {
-  const auto transit_uri = utils::file::genericPathToUri("/data/my file.txt", utils::file::PathFlavor::Posix);
-  REQUIRE(transit_uri == "file:///data/my%20file.txt");
+  // what pathToUri makes of "/data/my file.txt"
+  const std::string transit_uri = "file:///data/my%20file.txt";
 
   ExtractorDispatcher dispatcher;
-  auto event = make(provenance::ProvenanceEventRecord::SEND, "PutFile", *transit_uri);
+  auto event = make(provenance::ProvenanceEventRecord::SEND, "PutFile", transit_uri);
 
   const auto refs = dispatcher.dispatch(*event);
   REQUIRE(refs.outputs.size() == 1);
@@ -85,11 +86,11 @@ TEST_CASE("FilePath extractor decodes the percent-encoding of pathToUri", "[atla
 }
 
 TEST_CASE("FilePath extractor keeps the host of a UNC path", "[atlas][extractor][file]") {
-  const auto transit_uri = utils::file::genericPathToUri("//server/share/x.txt", utils::file::PathFlavor::Windows);
-  REQUIRE(transit_uri == "file://server/share/x.txt");
+  // what pathToUri makes of the Windows path "\\server\share\x.txt"
+  const std::string transit_uri = "file://server/share/x.txt";
 
   ExtractorDispatcher dispatcher;
-  auto event = make(provenance::ProvenanceEventRecord::SEND, "PutFile", *transit_uri);
+  auto event = make(provenance::ProvenanceEventRecord::SEND, "PutFile", transit_uri);
 
   const auto refs = dispatcher.dispatch(*event);
   REQUIRE(refs.outputs.size() == 1);

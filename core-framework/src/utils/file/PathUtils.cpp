@@ -80,10 +80,6 @@ constexpr bool isUnreservedUriChar(const char ch) {
       || ch == '-' || ch == '_' || ch == '.' || ch == '~';
 }
 
-constexpr bool isAsciiAlpha(const char ch) {
-  return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
-}
-
 void appendEncoded(std::string& uri, const std::string_view bytes, const std::string_view literal_chars) {
   for (const char ch : bytes) {
     if (isUnreservedUriChar(ch) || literal_chars.contains(ch)) {
@@ -100,6 +96,11 @@ void appendEncoded(std::string& uri, const std::string_view bytes, const std::st
 // drive letters readable in the transit URI.
 void appendPath(std::string& uri, const std::string_view path) {
   appendEncoded(uri, path, "/:");
+}
+
+#ifdef WIN32
+constexpr bool isAsciiAlpha(const char ch) {
+  return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
 }
 
 // reg-name = *( unreserved / pct-encoded / sub-delims ), so percent-escapes are legal in a host.
@@ -157,6 +158,7 @@ std::expected<std::string, std::string> windowsPathToUri(std::string_view path) 
   return uri;
 }
 
+#else
 std::expected<std::string, std::string> posixPathToUri(const std::string_view path) {
   if (!path.starts_with('/')) {
     return std::unexpected{"POSIX path '" + std::string(path) + "' is not absolute"};
@@ -168,19 +170,9 @@ std::expected<std::string, std::string> posixPathToUri(const std::string_view pa
   appendPath(uri, path);
   return uri;
 }
+#endif
 
 }  // namespace
-
-std::expected<std::string, std::string> genericPathToUri(const std::string_view generic_path, const PathFlavor flavor) {
-  if (generic_path.empty()) {
-    return std::unexpected{"Cannot convert an empty path to a file URI"};
-  }
-  switch (flavor) {
-    case PathFlavor::Windows: return windowsPathToUri(generic_path);
-    case PathFlavor::Posix: return posixPathToUri(generic_path);
-  }
-  return std::unexpected{"Unknown path flavor"};
-}
 
 std::expected<std::string, std::string> pathToUri(const std::filesystem::path& path) {
   if (path.empty()) {
@@ -196,13 +188,11 @@ std::expected<std::string, std::string> pathToUri(const std::filesystem::path& p
 #ifdef WIN32
   // Not generic_string(): that converts UTF-16 through the ANSI code page and replaces anything
   // unrepresentable there with '?', which would silently point the URI at a different file.
-  const std::string generic_path = utils::to_string(absolute_path.generic_wstring());
+  return windowsPathToUri(utils::to_string(absolute_path.generic_wstring()));
 #else
   // POSIX file names are byte strings and need not be valid UTF-8, so percent-encode them as given.
-  const std::string generic_path = absolute_path.generic_string();
+  return posixPathToUri(absolute_path.generic_string());
 #endif
-
-  return genericPathToUri(generic_path, native_path_flavor);
 }
 
 }  // namespace org::apache::nifi::minifi::utils::file
