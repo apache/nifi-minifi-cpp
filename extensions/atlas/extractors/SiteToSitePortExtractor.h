@@ -31,6 +31,9 @@ class SiteToSitePortExtractor : public DatasetExtractor {
  public:
   // NiFi's SiteToSiteAttributes.S2S_PORT_ID; set by SiteToSiteClient on the SEND/RECEIVE event.
   static constexpr std::string_view S2S_PORT_ID_ATTRIBUTE = "s2s.port.id";
+  // The name the remote instance gives the port, as SiteToSiteClient learned it from that
+  // instance (the same source NiFi's remote process groups take their port names from).
+  static constexpr std::string_view S2S_PORT_NAME_ATTRIBUTE = "s2s.port.name";
 
   std::optional<std::reference_wrapper<const std::regex>> componentTypePattern() const override {
     static const std::regex pattern{"^RemoteProcessGroupPort$"};
@@ -68,6 +71,10 @@ class SiteToSitePortExtractor : public DatasetExtractor {
         .identifier = std::move(identifier),
         .host = host.empty() ? std::nullopt : std::optional{host},
         .attributes = {}};
+    // Without a name the port is named after its identifier, see ReportLineageToAtlas::datasetToEntity.
+    if (const auto it = attributes.find(std::string{S2S_PORT_NAME_ATTRIBUTE}); it != attributes.end() && !it->second.empty()) {
+      ds.attributes["name"] = it->second;
+    }
     if (is_send) {
       refs.outputs.push_back(std::move(ds));
     } else {

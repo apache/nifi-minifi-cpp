@@ -118,27 +118,6 @@ bool ReportLineageToAtlas::isRemoteNiFiPort(std::string_view system) {
   return system == "site-to-site-input-port" || system == "site-to-site-output-port";
 }
 
-std::string ReportLineageToAtlas::resolveRemotePortName(AtlasClient& atlas, const AtlasEntity& entity, const std::string& fallback) {
-  if (const auto cached = remote_port_names_.find(entity.qualified_name); cached != remote_port_names_.end()) {
-    return cached->second;
-  }
-  auto existing = atlas.getEntityName(entity.type_name, entity.qualified_name);
-  if (!existing) {
-    // Couldn't tell — send the fallback rather than skip the entity, and don't cache, so
-    // the next trigger tries again.
-    logger_->log_debug("Could not read the current name of '{}': {}", entity.qualified_name, existing.error());
-    return fallback;
-  }
-  // No name yet, or the only name there is the one we put there: the owner hasn't named
-  // this port, so keep the fallback and keep checking. Caching here would freeze our
-  // placeholder in place and overwrite NiFi's name once it finally sets one.
-  if (!*existing || (*existing)->empty() || **existing == fallback) {
-    return fallback;
-  }
-  logger_->log_debug("Preserving existing name '{}' for remote port '{}'", **existing, entity.qualified_name);
-  return remote_port_names_.emplace(entity.qualified_name, **existing).first->second;
-}
-
 void ReportLineageToAtlas::onSchedule(core::reporting::ReportingTaskContext& context) {
   atlas_base_urls_.clear();
   if (auto atlas_urls = context.getProperty(AtlasUrls); atlas_urls && !atlas_urls->empty()) {
@@ -218,7 +197,6 @@ void ReportLineageToAtlas::onSchedule(core::reporting::ReportingTaskContext& con
   type_defs_registered_ = false;
   published_topology_.reset();
   published_flow_result_.reset();
-  remote_port_names_.clear();
   logger_->log_info("ReportLineageToAtlas scheduled: atlas={} namespace={} batch={} paths={}",
       atlas_base_urls_.front(), namespace_resolver_.defaultNamespace(),
       provenance_batch_size_ == 0 ? std::string{"unlimited"} : std::to_string(provenance_batch_size_),
@@ -330,6 +308,8 @@ void ReportLineageToAtlas::onTrigger(core::reporting::ReportingTaskContext& cont
   }
 
   std::unordered_map<std::string, AtlasEntity> external_entities;
+  // Remote port qualifiedName -> the flow paths of this batch referencing it.
+  std::unordered_map<std::string, std::unordered_set<std::string>> remote_port_paths;
   // For each event, look up the owning flow path (via componentId) and append
   // the extracted Datasets to that path's accumulated inputs/outputs.
   std::unordered_map<std::string, std::unordered_set<AtlasEntity::Reference>> path_inputs;
@@ -350,11 +330,8 @@ void ReportLineageToAtlas::onTrigger(core::reporting::ReportingTaskContext& cont
     const auto& path_qn = proc_it->second.flow_path_qualified_name;
     const auto convert = [&](const Dataset& dataset) {
       auto entry = datasetToEntity(dataset, fs_path_level_, namespace_resolver_);
-      // A remote port belongs to the NiFi on the other end, which describes it too. Atlas
-      // demands Asset.name on update as well as create, so we cannot simply leave it out;
-      // instead hand back the name that NiFi has already set, when it has set one.
       if (isRemoteNiFiPort(dataset.system)) {
-        entry.string_attributes["name"] = resolveRemotePortName(atlas, entry, entry.string_attributes["name"]);
+        remote_port_paths[entry.qualified_name].insert(path_qn);
       }
       external_entities[entry.qualified_name] = entry;
       return AtlasEntity::Reference{entry.type_name, entry.qualified_name};
@@ -384,6 +361,23 @@ void ReportLineageToAtlas::onTrigger(core::reporting::ReportingTaskContext& cont
     logger_->log_error("Failed to read the published flow paths from Atlas: {}", published.error());
     context.yield();
     return;
+  }
+
+  // A remote port belongs to the NiFi on the other end, which describes and names it too. So, like
+  // NiFi's own reporting task, only send it when a flow path links it for the first time; after
+  // that the flow paths merely reference it, and a rename on the NiFi side is never undone.
+  for (const auto& [port_qn, paths] : remote_port_paths) {
+    const auto entity_it = external_entities.find(port_qn);
+    const AtlasEntity::Reference port_ref{entity_it->second.type_name, port_qn};
+    const bool linked_everywhere = std::ranges::all_of(paths, [&](const std::string& path_qn) {
+      const auto published_it = published->find(path_qn);
+      return published_it != published->end() && std::ranges::any_of(published_it->second, [&](const auto& attribute_refs) {
+        return attribute_refs.second.contains(port_ref);
+      });
+    });
+    if (linked_everywhere) {
+      external_entities.erase(entity_it);
+    }
   }
 
   std::unordered_map<std::string, AtlasEntity> updates;

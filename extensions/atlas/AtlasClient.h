@@ -76,14 +76,6 @@ class AtlasClient {
   // Atlas performs upsert semantics keyed by (typeName, qualifiedName).
   std::expected<void, std::string> createOrUpdateEntities(const std::vector<AtlasEntity>& entities);
 
-  // Reads the Asset.name of an existing entity. nullopt means the entity is not there (or
-  // carries no name); unexpected means the lookup itself failed.
-  //
-  // Needed because Atlas requires Asset.name on update as well as create, so every writer
-  // of a shared entity has to send a name and the last one wins. Reading the current value
-  // first lets us hand it straight back instead of overwriting it.
-  std::expected<std::optional<std::string>, std::string> getEntityName(std::string_view type_name, std::string_view qualified_name);
-
   // Relationship attribute name -> the entities it currently references.
   using RefLists = std::unordered_map<std::string, std::unordered_set<AtlasEntity::Reference>>;
 

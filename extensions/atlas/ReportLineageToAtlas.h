@@ -148,13 +148,6 @@ class ReportLineageToAtlas : public core::reporting::ReportingTaskBase {
   std::optional<core::reporting::FlowTopology> published_topology_;
   std::optional<FlowPathBuilder::Result> published_flow_result_;
 
-  // Names NiFi has given to remote ports, keyed by qualifiedName, so we echo them back
-  // instead of overwriting them. Only populated once a name we did not write shows up, so
-  // a port we created still gets re-checked until its owner names it.
-  std::unordered_map<std::string, std::string> remote_port_names_;
-
-  // Resolves the name to send for a remote port entity: NiFi's, if it has set one.
-  std::string resolveRemotePortName(AtlasClient& atlas, const AtlasEntity& entity, const std::string& fallback);
 };
 
 }  // namespace org::apache::nifi::minifi::extensions::atlas

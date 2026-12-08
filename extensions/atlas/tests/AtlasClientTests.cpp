@@ -247,53 +247,6 @@ TEST_CASE("AtlasClient createOrUpdateEntities links same-batch references by tem
   REQUIRE_FALSE(nifi_flow_ref.HasMember("uniqueAttributes"));
 }
 
-TEST_CASE("AtlasClient reads an existing entity's name", "[atlas][client]") {
-  MockAtlas mock{"38907"};
-  mock.lookup().setResponse(200, R"({"entity":{"typeName":"nifi_input_port","attributes":{"qualifiedName":"p@ns1","name":"From MiNiFi Agents"}}})");
-  AtlasClient client{configFor(mock)};
-
-  const auto name = client.getEntityName("nifi_input_port", "p@ns1");
-  REQUIRE(name.has_value());
-  REQUIRE(*name == "From MiNiFi Agents");
-
-  // The qualifiedName travels as a query value and must be escaped, not pasted in raw.
-  const auto requests = mock.lookup().requests();
-  REQUIRE(requests.size() == 1);
-  REQUIRE(requests[0].method == "GET");
-  REQUIRE(requests[0].uri.find("/api/atlas/v2/entity/uniqueAttribute/type/nifi_input_port") != std::string::npos);
-  REQUIRE(requests[0].uri.find("p%40ns1") != std::string::npos);
-}
-
-TEST_CASE("AtlasClient reports a missing entity as nullopt, not an error", "[atlas][client]") {
-  MockAtlas mock{"38908"};
-  mock.lookup().setResponse(404, R"({"errorCode":"ATLAS-404-00-00A"})", "Not Found");
-  AtlasClient client{configFor(mock)};
-
-  const auto name = client.getEntityName("nifi_input_port", "absent@ns1");
-  REQUIRE(name.has_value());
-  REQUIRE_FALSE(name->has_value());
-}
-
-TEST_CASE("AtlasClient reports a nameless entity as nullopt", "[atlas][client]") {
-  MockAtlas mock{"38909"};
-  mock.lookup().setResponse(200, R"({"entity":{"typeName":"nifi_input_port","attributes":{"qualifiedName":"p@ns1"}}})");
-  AtlasClient client{configFor(mock)};
-
-  const auto name = client.getEntityName("nifi_input_port", "p@ns1");
-  REQUIRE(name.has_value());
-  REQUIRE_FALSE(name->has_value());
-}
-
-TEST_CASE("AtlasClient surfaces a failed entity lookup", "[atlas][client]") {
-  MockAtlas mock{"38910"};
-  mock.lookup().setResponse(503, R"({"errorMessage":"unavailable"})", "Service Unavailable");
-  AtlasClient client{configFor(mock)};
-
-  const auto name = client.getEntityName("nifi_input_port", "p@ns1");
-  REQUIRE_FALSE(name.has_value());
-  REQUIRE(name.error().find("HTTP 503") != std::string::npos);
-}
-
 TEST_CASE("AtlasClient reads only the active references of existing entities", "[atlas][client]") {
   MockAtlas mock{"38911"};
   mock.bulkLookup().setResponse(200, R"({"entities":[{

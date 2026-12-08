@@ -179,3 +179,10 @@ Feature: Atlas reporting task emits fs_path, flow-topology and site-to-site enti
     # transit URI, so its qualifiedName is a stable <port-uuid>@<namespace> that matches what the
     # receiver advertises. We resolve that id from the flow definition to assert the exact qn.
     Then a "nifi_input_port" entity for the RemoteProcessGroup "RemoteProcessGroup" input port "to_nifi" exists in Atlas in namespace "${scenario_id}" within 180 seconds
+    # Named the way the receiving NiFi names the port, which MiNiFi learns from that NiFi's
+    # site-to-site details, not after MiNiFi's own name for it ("to_nifi").
+    And the "nifi_input_port" entity for the RemoteProcessGroup "RemoteProcessGroup" input port "to_nifi" in namespace "${scenario_id}" is named "from-minifi" within 30 seconds
+    # Once linked, MiNiFi no longer sends the port, so a rename by the receiving NiFi (simulated
+    # here, the NiFi container does not report to Atlas) is not undone by later batches.
+    When the "nifi_input_port" entity for the RemoteProcessGroup "RemoteProcessGroup" input port "to_nifi" in namespace "${scenario_id}" is renamed to "renamed-in-nifi" in Atlas
+    Then the "nifi_input_port" entity for the RemoteProcessGroup "RemoteProcessGroup" input port "to_nifi" in namespace "${scenario_id}" is still named "renamed-in-nifi" after 30 seconds

@@ -225,6 +225,24 @@ class AtlasServerContainer(LinuxContainer):
             return None
         return response.json().get("entity")
 
+    def set_entity_name(self, type_name: str, qualified_name: str, name: str) -> bool:
+        """Rename an entity the way another writer (e.g. NiFi's own reporting task) would."""
+        try:
+            response = requests.put(
+                f"{self._base_url}/api/atlas/v2/entity/uniqueAttribute/type/{urllib.parse.quote(type_name, safe='')}",
+                params={"attr:qualifiedName": qualified_name},
+                json={"entity": {"typeName": type_name, "attributes": {"qualifiedName": qualified_name, "name": name}}},
+                auth=self._auth,
+                timeout=AtlasServerContainer.REST_TIMEOUT_SECONDS,
+            )
+        except requests.RequestException as exc:
+            logger.warning(f"Atlas rename request failed: {exc}")
+            return False
+        if response.status_code >= 300:
+            logger.warning(f"Atlas rename returned HTTP {response.status_code}: {response.text}")
+            return False
+        return True
+
     def wait_for_entity(
         self, type_name: str, qualified_name: str, timeout_seconds: float, context: MinifiTestContext | None = None
     ) -> dict | None:

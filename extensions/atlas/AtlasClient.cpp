@@ -195,43 +195,6 @@ std::expected<void, std::string> AtlasClient::registerMissingTypeDefs(std::strin
   return std::unexpected{msg.str()};
 }
 
-std::expected<std::optional<std::string>, std::string> AtlasClient::getEntityName(std::string_view type_name, std::string_view qualified_name) {
-  http::HTTPClient client;
-  // escape() only needs the curl handle, which exists from construction, so it is usable
-  // before the request is configured. The qualifiedName travels as a query value and can
-  // contain '@' and whatever the namespace carries.
-  const auto path = utils::string::join_pack("/api/atlas/v2/entity/uniqueAttribute/type/", type_name,
-      "?attr:qualifiedName=", client.escape(std::string{qualified_name}));
-  prepareClient(client, http::HttpRequestMethod::Get, path);
-  if (!client.submit()) {
-    return std::unexpected{fmt::format("Atlas entity lookup for '{}' failed: transport error", qualified_name)};
-  }
-  const auto code = client.getResponseCode();
-  if (code == 404) {
-    return std::nullopt;
-  }
-  if (code != 200) {
-    return std::unexpected{fmt::format("Atlas entity lookup for '{}' returned HTTP {}: {}", qualified_name, code, responseBodyAsString(client))};
-  }
-  const auto body = responseBodyAsString(client);
-  rapidjson::Document doc;
-  if (doc.Parse(body.c_str()).HasParseError() || !doc.IsObject()) {
-    return std::unexpected{fmt::format("Atlas entity lookup for '{}' returned unparseable JSON", qualified_name)};
-  }
-  if (!doc.HasMember("entity") || !doc["entity"].IsObject()) {
-    return std::nullopt;
-  }
-  const auto& entity = doc["entity"];
-  if (!entity.HasMember("attributes") || !entity["attributes"].IsObject()) {
-    return std::nullopt;
-  }
-  const auto& attributes = entity["attributes"];
-  if (!attributes.HasMember("name") || !attributes["name"].IsString()) {
-    return std::nullopt;
-  }
-  return std::string{attributes["name"].GetString(), attributes["name"].GetStringLength()};
-}
-
 std::expected<std::unordered_map<std::string, AtlasClient::RefLists>, std::string> AtlasClient::getRefLists(std::string_view type_name,
     const std::vector<std::string>& qualified_names, std::span<const std::string_view> attribute_names) {
   // Batches keep the query string well below common URL length limits.

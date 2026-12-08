@@ -5,6 +5,7 @@
 import importlib.util
 import shlex
 import sys
+import time
 from pathlib import Path
 
 from behave import given, then, when
@@ -319,12 +320,76 @@ def s2s_input_port_entity_exists(
     id, which the receiving instance shares) rather than the volatile transit URI. We resolve
     that id straight from the flow definition so we can spell the exact qualifiedName
     (<port-uuid>@<namespace>) - the value cross-instance stitching depends on."""
-    flow_definition = context.get_or_create_default_minifi_container().flow_definition
-    port_id = flow_definition.get_input_port_id_of_rpg(rpg_name, port_name)
-    qualified_name = f"{port_id}@{namespace}"
+    qualified_name = _rpg_input_port_qn(context, rpg_name, port_name, namespace)
     atlas = _atlas(context)
     entity = atlas.wait_for_entity(type_name, qualified_name, float(timeout_seconds), context=context)
     assert entity is not None, (
         f"No {type_name} with qualifiedName '{qualified_name}' (RemoteProcessGroup '{rpg_name}' "
         f"input port '{port_name}') appeared within {timeout_seconds}s."
+    )
+
+
+def _rpg_input_port_qn(context: MinifiTestContext, rpg_name: str, port_name: str, namespace: str) -> str:
+    flow_definition = context.get_or_create_default_minifi_container().flow_definition
+    port_id = flow_definition.get_input_port_id_of_rpg(rpg_name, port_name)
+    return f"{port_id}@{namespace}"
+
+
+def _entity_name(atlas: AtlasServerContainer, type_name: str, qualified_name: str) -> str | None:
+    entity = atlas.find_entity_by_qn(type_name, qualified_name)
+    return None if entity is None else entity.get("attributes", {}).get("name")
+
+
+@then(
+    'the "{type_name}" entity for the RemoteProcessGroup "{rpg_name}" input port "{port_name}" in namespace "{namespace}" is named "{name}" within {timeout_seconds:d} seconds'
+)
+def s2s_input_port_entity_named(
+    context: MinifiTestContext,
+    type_name: str,
+    rpg_name: str,
+    port_name: str,
+    namespace: str,
+    name: str,
+    timeout_seconds: int,
+):
+    qualified_name = _rpg_input_port_qn(context, rpg_name, port_name, namespace)
+    atlas = _atlas(context)
+    last: list[object] = [None]
+
+    def _named() -> bool:
+        last[0] = _entity_name(atlas, type_name, qualified_name)
+        return last[0] == name
+
+    ok = wait_for_condition(
+        condition=_named, timeout_seconds=float(timeout_seconds), bail_condition=lambda: False, context=context
+    )
+    assert ok, (
+        f"{type_name}('{qualified_name}') is not named '{name}' within {timeout_seconds}s, it is named '{last[0]}'."
+    )
+
+
+@then(
+    'the "{type_name}" entity for the RemoteProcessGroup "{rpg_name}" input port "{port_name}" in namespace "{namespace}" is still named "{name}" after {seconds:d} seconds'
+)
+def s2s_input_port_entity_still_named(
+    context: MinifiTestContext, type_name: str, rpg_name: str, port_name: str, namespace: str, name: str, seconds: int
+):
+    qualified_name = _rpg_input_port_qn(context, rpg_name, port_name, namespace)
+    time.sleep(seconds)
+    actual = _entity_name(_atlas(context), type_name, qualified_name)
+    assert actual == name, (
+        f"{type_name}('{qualified_name}') was renamed back to '{actual}' instead of staying '{name}'."
+    )
+
+
+@when(
+    'the "{type_name}" entity for the RemoteProcessGroup "{rpg_name}" input port "{port_name}" in namespace "{namespace}" is renamed to "{name}" in Atlas'
+)
+def rename_s2s_input_port_entity(
+    context: MinifiTestContext, type_name: str, rpg_name: str, port_name: str, namespace: str, name: str
+):
+    """Stands in for the receiving NiFi's reporting task renaming its port."""
+    qualified_name = _rpg_input_port_qn(context, rpg_name, port_name, namespace)
+    assert _atlas(context).set_entity_name(type_name, qualified_name, name), (
+        f"Could not rename {type_name}('{qualified_name}')."
     )

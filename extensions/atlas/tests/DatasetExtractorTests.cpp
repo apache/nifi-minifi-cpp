@@ -126,4 +126,27 @@ TEST_CASE("FilePath extractor splits file URIs into host and path", "[atlas][ext
   CHECK_FALSE(FilePathExtractor::parseFileUri("http://host/data/a.txt"));
 }
 
+
+TEST_CASE("SiteToSitePort extractor keys the port on its id and names it after the remote instance's name", "[atlas][extractor][s2s]") {
+  ExtractorDispatcher dispatcher;
+  auto event = make(provenance::ProvenanceEventRecord::SEND, "RemoteProcessGroupPort", "http://remote-nifi:8080/nifi-api/data-transfer/input-ports/p1/transactions/t1/flow-files");
+  event->addAttribute("s2s.port.id", "471deef6-2a6e-4a7d-912a-81cc17e3a204");
+  event->addAttribute("s2s.port.name", "from-minifi");
+
+  const auto refs = dispatcher.dispatch(*event);
+  REQUIRE(refs.outputs.size() == 1);
+  CHECK(refs.outputs[0].identifier == "471deef6-2a6e-4a7d-912a-81cc17e3a204");
+  CHECK(refs.outputs[0].attributes.at("name") == "from-minifi");
+}
+
+TEST_CASE("SiteToSitePort extractor leaves the name to the reporting task when the remote name is unknown", "[atlas][extractor][s2s]") {
+  ExtractorDispatcher dispatcher;
+  auto event = make(provenance::ProvenanceEventRecord::RECEIVE, "RemoteProcessGroupPort", "http://remote-nifi:8080/nifi-api/data-transfer/output-ports/p1/transactions/t1/flow-files");
+  event->addAttribute("s2s.port.id", "9cf15a63-0166-1000-1b29-027406d96013");
+
+  const auto refs = dispatcher.dispatch(*event);
+  REQUIRE(refs.inputs.size() == 1);
+  CHECK_FALSE(refs.inputs[0].attributes.contains("name"));
+}
+
 }  // namespace org::apache::nifi::minifi::extensions::atlas::test
