@@ -18,6 +18,8 @@ void RetryFlowFile::onSchedule(core::ProcessContext& context, core::ProcessSessi
   retry_attribute_ = utils::parseProperty(context, RetryAttribute);
   maximum_retries_ = utils::parseU64Property(context, MaximumRetries);
   penalize_retries_ = utils::parseBoolProperty(context, PenalizeRetries);
+  penalty_strategy_ = utils::parseEnumProperty<retry_flow_file::PenaltyStrategy>(context, PenaltyStrategy);
+  maximum_penalty_ = utils::parseDurationProperty(context, MaximumPenalty);
   fail_on_non_numerical_overwrite_ = utils::parseBoolProperty(context, FailOnNonNumericalOverwrite);
   reuse_mode_ = utils::parseProperty(context, ReuseMode);
   readDynamicPropertyKeys(context);
@@ -60,7 +62,11 @@ void RetryFlowFile::onTrigger(core::ProcessContext& context, core::ProcessSessio
   if (retry_property_value < maximum_retries_) {
     flow_file->setAttribute(retry_attribute_, std::to_string(retry_property_value + 1));
     if (penalize_retries_) {
-      session.penalize(flow_file);
+      if (penalty_strategy_ == retry_flow_file::PenaltyStrategy::Exponential) {
+        session.penalize(flow_file, retry_property_value, maximum_penalty_);
+      } else {
+        session.penalize(flow_file);
+      }
     }
     session.transfer(flow_file, Retry);
     return;

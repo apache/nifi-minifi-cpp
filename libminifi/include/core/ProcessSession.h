@@ -3,7 +3,9 @@
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 #pragma once
 
+#include <chrono>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -88,6 +90,7 @@ class ProcessSessionImpl : public ReferenceContainerImpl, public virtual Process
   void appendBuffer(const std::shared_ptr<core::FlowFile>& flow, std::span<const std::byte> buffer) override;
 
   void penalize(const std::shared_ptr<core::FlowFile> &flow) override;
+  void penalize(const std::shared_ptr<core::FlowFile> &flow, uint64_t exponent, std::chrono::milliseconds max_penalty) override;
 
   bool outgoingConnectionsFull(const std::string& relationship) override;
 

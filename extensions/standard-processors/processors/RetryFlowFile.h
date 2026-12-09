@@ -4,6 +4,7 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <queue>
@@ -24,6 +25,14 @@
 #include "core/logging/LoggerFactory.h"
 #include "utils/OptionalUtils.h"
 #include "minifi-cpp/utils/Export.h"
+#include "utils/Enum.h"
+
+namespace org::apache::nifi::minifi::processors::retry_flow_file {
+enum class PenaltyStrategy {
+  Constant,
+  Exponential
+};
+}  // namespace org::apache::nifi::minifi::processors::retry_flow_file
 
 namespace org::apache::nifi::minifi::processors {
 
@@ -67,6 +76,20 @@ class RetryFlowFile : public core::ProcessorImpl {
       .withDefaultValue("true")
       .isRequired(true)
       .build();
+  EXTENSIONAPI static constexpr auto PenaltyStrategy =
+      core::PropertyDefinitionBuilder<magic_enum::enum_count<retry_flow_file::PenaltyStrategy>()>::createProperty("Penalty Strategy")
+      .withDescription("Only used if 'Penalize Retries' is 'true'. 'Constant' penalizes every retry with the Penalization Period. "
+          "'Exponential' doubles the penalty on each retry, starting from the Penalization Period, up to 'Maximum Penalty'.")
+      .withAllowedValues(magic_enum::enum_names<retry_flow_file::PenaltyStrategy>())
+      .withDefaultValue(magic_enum::enum_name(retry_flow_file::PenaltyStrategy::Constant))
+      .isRequired(true)
+      .build();
+  EXTENSIONAPI static constexpr auto MaximumPenalty = core::PropertyDefinitionBuilder<>::createProperty("Maximum Penalty")
+      .withDescription("The upper bound of the penalty when 'Penalty Strategy' is 'Exponential'.")
+      .withValidator(core::StandardPropertyValidators::TIME_PERIOD_VALIDATOR)
+      .withDefaultValue("10 min")
+      .isRequired(true)
+      .build();
   EXTENSIONAPI static constexpr auto FailOnNonNumericalOverwrite = core::PropertyDefinitionBuilder<>::createProperty("Fail on Non-numerical Overwrite")
       .withDescription("If the FlowFile already has the attribute defined in 'Retry Attribute' that is *not* a number, fail the FlowFile instead of resetting that value to '1'")
       .withValidator(core::StandardPropertyValidators::BOOLEAN_VALIDATOR)
@@ -86,6 +109,8 @@ class RetryFlowFile : public core::ProcessorImpl {
       RetryAttribute,
       MaximumRetries,
       PenalizeRetries,
+      PenaltyStrategy,
+      MaximumPenalty,
       FailOnNonNumericalOverwrite,
       ReuseMode
   });
@@ -139,6 +164,8 @@ class RetryFlowFile : public core::ProcessorImpl {
   std::string retry_attribute_;
   uint64_t maximum_retries_ = 3;  // The real default value is set by the default on the MaximumRetries property
   bool penalize_retries_ =  true;  // The real default value is set by the default on the PenalizeRetries property
+  retry_flow_file::PenaltyStrategy penalty_strategy_ = retry_flow_file::PenaltyStrategy::Constant;
+  std::chrono::milliseconds maximum_penalty_ = std::chrono::minutes{10};
   bool fail_on_non_numerical_overwrite_ = false;  // The real default value is set by the default on the FailOnNonNumericalOverwrite property
   std::string reuse_mode_;
   std::vector<core::Property> exceeded_flowfile_attribute_keys_;
