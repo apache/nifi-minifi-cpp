@@ -16,6 +16,7 @@ from behave import given, step, when
 from minifi_behave.containers.directory import Directory
 from minifi_behave.containers.file import File
 from minifi_behave.containers.http_proxy_container import HttpProxy
+from minifi_behave.containers.minifi_protocol import MinifiProtocol
 from minifi_behave.containers.nifi_container import NifiContainer
 from minifi_behave.core.minifi_test_context import (
     DEFAULT_MINIFI_CONTAINER_NAME,
@@ -28,7 +29,8 @@ logger = logging.getLogger(__name__)
 @when("both instances start up")
 @when("all instances start up")
 def start_all_instances(context: MinifiTestContext):
-    for container in context.containers.values():
+    # start MiNiFi last, so the servers it connects to are already up
+    for container in sorted(context.containers.values(), key=lambda c: isinstance(c, MinifiProtocol)):
         assert container.deploy(context)
     logger.debug("All instances started up")
 
