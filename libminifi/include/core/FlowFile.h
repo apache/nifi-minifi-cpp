@@ -192,7 +192,7 @@ class FlowFileImpl : public CoreComponentImpl, public ReferenceContainerImpl, pu
   template<typename Rep, typename Period>
   void penalize(std::chrono::duration<Rep, Period> duration) {
     using Clock = std::chrono::steady_clock;
-    const auto now = std::chrono::steady_clock::now();
+    const auto now = Clock::now();
     to_be_processed_after_ = (duration > Clock::time_point::max() - now) ? Clock::time_point::max() : now + duration;
   }
 

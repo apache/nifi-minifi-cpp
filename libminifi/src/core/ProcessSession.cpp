@@ -212,13 +212,13 @@ void ProcessSessionImpl::penalize(const std::shared_ptr<core::FlowFile> &flow) {
   std::dynamic_pointer_cast<FlowFileImpl>(flow)->penalize(penalization_period);
 }
 
-void ProcessSessionImpl::penalize(const std::shared_ptr<FlowFile> &flow, const uint64_t exponent, const std::chrono::milliseconds max_penalty) {
+void ProcessSessionImpl::penalize(const std::shared_ptr<FlowFile>& flow, const uint64_t exponent, const std::chrono::milliseconds max_penalty) {
   const std::chrono::milliseconds penalization_period = process_context_->getProcessor().getPenalizationPeriod();
 
-  const bool exceeds_upper_bound = exponent >= std::numeric_limits<std::chrono::milliseconds::rep>::digits
-      || penalization_period.count() > max_penalty.count() >> exponent;
-  const std::chrono::milliseconds penalty = exceeds_upper_bound ? max_penalty : penalization_period * (1 << exponent);
+  const double scaled_ms = static_cast<double>(penalization_period.count()) * std::ldexp(1.0, exponent);
+  const double max_ms = static_cast<double>(max_penalty.count());
 
+  const auto penalty = (scaled_ms >= max_ms) ? max_penalty : std::chrono::milliseconds(static_cast<std::chrono::milliseconds::rep>(scaled_ms));
   logger_->log_info("Penalizing {} for {} at {}", flow->getUUIDStr(), penalty, process_context_->getProcessor().getName());
   std::dynamic_pointer_cast<FlowFileImpl>(flow)->penalize(penalty);
 }
