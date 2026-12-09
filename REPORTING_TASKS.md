@@ -6,7 +6,30 @@
 
 ## Table of Contents
 
+- [ReportLineageToAtlas](#ReportLineageToAtlas)
 - [SiteToSiteProvenanceReportingTask](#SiteToSiteProvenanceReportingTask)
+
+
+## ReportLineageToAtlas
+
+### Description
+
+Report flow data set level lineage to Apache Atlas.
+
+### Properties
+
+In the list below, the names of required properties appear in bold. Any other properties (not in bold) are considered optional. The table also indicates any default values, and whether a property supports the NiFi Expression Language.
+
+| Name                           | Default Value | Allowable Values   | Description                                                                                                                 |
+|--------------------------------|---------------|--------------------|-----------------------------------------------------------------------------------------------------------------------------|
+| **Atlas URLs**                 |               |                    | Comma-separated list of Atlas REST endpoints, e.g. http://atlas:21000                                                       |
+| Atlas Username                 |               |                    | Username for Atlas HTTP Basic authentication.                                                                               |
+| Atlas Password                 |               |                    | Password for Atlas HTTP Basic authentication.<br/>**Sensitive Property: true**                                              |
+| SSL Context Service            |               |                    | Controller service used for HTTPS Atlas endpoints.                                                                          |
+| **MiNiFi URL for Atlas**       |               |                    | How this MiNiFi agent identifies itself to Atlas (used as minifi_flow.url).                                                 |
+| **Default Metadata Namespace** |               |                    | Atlas metadata namespace used when no hostnamePattern.* rule matches. This is the '@cluster' suffix in every qualifiedName. |
+| **Filesystem Path Level**      | DIRECTORY     | FILE<br/>DIRECTORY | Whether to emit one fs_path entity per file, or per containing directory.                                                   |
+| **Provenance Batch Size**      | 1000          |                    | Maximum number of provenance events to consume per trigger. 0 means unlimited.                                              |
 
 
 ## SiteToSiteProvenanceReportingTask
