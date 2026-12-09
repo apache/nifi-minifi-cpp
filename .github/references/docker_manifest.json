@@ -11175,6 +11175,15 @@
                             "expressionLanguageScope": "NONE",
                             "defaultValue": "false"
                         },
+                        "Maximum Penalty": {
+                            "name": "Maximum Penalty",
+                            "description": "The upper bound of the penalty when 'Penalty Strategy' is 'Exponential'.",
+                            "validator": "TIME_PERIOD_VALIDATOR",
+                            "required": "true",
+                            "sensitive": "false",
+                            "expressionLanguageScope": "NONE",
+                            "defaultValue": "10 min"
+                        },
                         "Maximum Retries": {
                             "name": "Maximum Retries",
                             "description": "The maximum number of times a FlowFile can be retried before being passed to the 'retries_exceeded' relationship.",
@@ -11192,6 +11201,25 @@
                             "sensitive": "false",
                             "expressionLanguageScope": "NONE",
                             "defaultValue": "true"
+                        },
+                        "Penalty Strategy": {
+                            "name": "Penalty Strategy",
+                            "description": "Only used if 'Penalize Retries' is 'true'. 'Constant' penalizes every retry with the Penalization Period. 'Exponential' doubles the penalty on each retry, starting from the Penalization Period, up to 'Maximum Penalty'.",
+                            "validator": "VALID",
+                            "required": "true",
+                            "sensitive": "false",
+                            "expressionLanguageScope": "NONE",
+                            "defaultValue": "Constant",
+                            "allowableValues": [
+                                {
+                                    "value": "Constant",
+                                    "displayName": "Constant"
+                                },
+                                {
+                                    "value": "Exponential",
+                                    "displayName": "Exponential"
+                                }
+                            ]
                         },
                         "Retry Attribute": {
                             "name": "Retry Attribute",
