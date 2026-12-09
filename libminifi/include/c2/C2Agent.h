@@ -29,6 +29,7 @@
 #include "utils/ThreadPool.h"
 #include "utils/file/FileSystem.h"
 #include "C2Utils.h"
+#include "C2DisconnectedSinceFile.h"
 #include "utils/file/AssetManager.h"
 #include "RequestShutdown.h"
 
@@ -155,6 +156,10 @@ class C2Agent : public state::UpdateController {
   std::optional<std::string> resolveUrl(const std::string& url) const;
   static std::optional<std::string> getFlowIdFromConfigUpdate(const C2ContentResponse &resp);
 
+  void restoreC2ConnectionTimeoutStart();
+  void handleC2Disconnection();
+  void handleC2Reconnection();
+
  protected:
   std::timed_mutex metrics_mutex_;
   std::map<std::string, std::shared_ptr<state::response::ResponseNode>> metrics_map_;
@@ -230,7 +235,9 @@ class C2Agent : public state::UpdateController {
 
   utils::file::AssetManager* asset_manager_;
   std::optional<std::chrono::milliseconds> c2_connection_timeout_;
-  std::chrono::steady_clock::time_point last_successful_heartbeat_{};
+  C2DisconnectedSinceFile c2_disconnected_since_file_;
+  std::chrono::system_clock::time_point c2_connection_timeout_start_;
+  bool c2_connected_{false};
 };
 
 }  // namespace org::apache::nifi::minifi::c2

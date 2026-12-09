@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: See the NOTICE file distributed with this work for additional information regarding copyright ownership
+// SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+#include "c2/C2DisconnectedSinceFile.h"
+#include "catch2/generators/catch_generators.hpp"
+#include "Defaults.h"
+#include "unit/Catch.h"
+#include "unit/TestBase.h"
+#include "utils/Environment.h"
+#include "utils/file/FileUtils.h"
+
+using namespace std::literals::chrono_literals;
+
+namespace org::apache::nifi::minifi::test {
+
+class C2DisconnectedSinceFileTestFixture {
+ public:
+  C2DisconnectedSinceFileTestFixture() {
+    LogTestController::getInstance().setDebug<c2::C2DisconnectedSinceFile>();
+    minifi::utils::Environment::setEnvironmentVariable(std::string{MINIFI_HOME_ENV_KEY}.c_str(), minifi_home_.string().c_str());
+  }
+
+  C2DisconnectedSinceFileTestFixture(C2DisconnectedSinceFileTestFixture&&) = delete;
+  C2DisconnectedSinceFileTestFixture(const C2DisconnectedSinceFileTestFixture&) = delete;
+  C2DisconnectedSinceFileTestFixture& operator=(C2DisconnectedSinceFileTestFixture&&) = delete;
+  C2DisconnectedSinceFileTestFixture& operator=(const C2DisconnectedSinceFileTestFixture&) = delete;
+
+  ~C2DisconnectedSinceFileTestFixture() {
+    minifi::utils::Environment::unsetEnvironmentVariable(std::string{MINIFI_HOME_ENV_KEY}.c_str());
+    LogTestController::getInstance().reset();
+  }
+
+ protected:
+  TestController test_controller_;
+  std::filesystem::path minifi_home_ = test_controller_.createTempDirectory();
+  std::filesystem::path file_path_ = minifi_home_ / c2::C2DisconnectedSinceFile::FileName;
+};
+
+TEST_CASE_METHOD(C2DisconnectedSinceFileTestFixture, "Reading a missing file returns nothing", "[c2disconnectedsincefile]") {
+  const c2::C2DisconnectedSinceFile file;
+  CHECK_FALSE(file.read());
+  CHECK_FALSE(std::filesystem::exists(file_path_));
+}
+
+TEST_CASE_METHOD(C2DisconnectedSinceFileTestFixture, "Written time can be read back with second precision", "[c2disconnectedsincefile]") {
+  const c2::C2DisconnectedSinceFile file;
+  const auto disconnected_since = std::chrono::system_clock::now() - 1h;
+  file.write(disconnected_since);
+
+  CHECK(minifi::utils::file::get_content(file_path_) == std::to_string(std::chrono::floor<std::chrono::seconds>(disconnected_since.time_since_epoch()).count()));
+  CHECK(file.read() == std::chrono::floor<std::chrono::seconds>(disconnected_since));
+  CHECK_FALSE(std::filesystem::exists(minifi_home_ / "c2_disconnected_since.tmp"));
+}
+
+TEST_CASE_METHOD(C2DisconnectedSinceFileTestFixture, "Writing replaces the previous time", "[c2disconnectedsincefile]") {
+  const c2::C2DisconnectedSinceFile file;
+  file.write(std::chrono::system_clock::now() - 2h);
+  const auto disconnected_since = std::chrono::system_clock::now() - 1h;
+  file.write(disconnected_since);
+
+  CHECK(file.read() == std::chrono::floor<std::chrono::seconds>(disconnected_since));
+}
+
+TEST_CASE_METHOD(C2DisconnectedSinceFileTestFixture, "Surrounding whitespace is ignored", "[c2disconnectedsincefile]") {
+  std::ofstream{file_path_} << " 1700000000\n";
+  CHECK(c2::C2DisconnectedSinceFile{}.read() == std::chrono::system_clock::time_point{std::chrono::seconds{1700000000}});
+}
+
+TEST_CASE_METHOD(C2DisconnectedSinceFileTestFixture, "Removing deletes the file", "[c2disconnectedsincefile]") {
+  const c2::C2DisconnectedSinceFile file;
+  file.write(std::chrono::system_clock::now());
+  REQUIRE(std::filesystem::exists(file_path_));
+
+  file.remove();
+  CHECK_FALSE(std::filesystem::exists(file_path_));
+  CHECK_FALSE(file.read());
+
+  file.remove();
+  CHECK_FALSE(LogTestController::getInstance().contains("Failed to remove", 0ms));
+}
+
+TEST_CASE_METHOD(C2DisconnectedSinceFileTestFixture, "Invalid or out of range content is ignored", "[c2disconnectedsincefile]") {
+  const std::string content = GENERATE("", "yesterday", "123abc", "-1", "99999999999999", "-99999999999999", "9223372036854775807", "99999999999999999999");
+  std::ofstream{file_path_} << content;
+
+  CHECK_FALSE(c2::C2DisconnectedSinceFile{}.read());
+  CHECK(LogTestController::getInstance().contains(fmt::format("Invalid unix timestamp '{}'", content), 0ms));
+}
+
+}  // namespace org::apache::nifi::minifi::test
