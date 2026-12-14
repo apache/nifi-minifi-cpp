@@ -161,12 +161,12 @@ class AwsProcessor : public core::ProcessorImpl {  // NOLINT(cppcoreguidelines-s
   void onSchedule(core::ProcessContext& context, core::ProcessSessionFactory& session_factory) override;
 
  protected:
-  std::optional<Aws::Auth::AWSCredentials> getAWSCredentialsFromControllerService(core::ProcessContext& context) const;
-  std::optional<Aws::Auth::AWSCredentials> getAWSCredentials(core::ProcessContext& context);
+  std::shared_ptr<Aws::Auth::AWSCredentialsProvider> getAWSCredentialsProviderFromControllerService(core::ProcessContext& context) const;
+  std::shared_ptr<Aws::Auth::AWSCredentialsProvider> getAWSCredentialsProvider(core::ProcessContext& context);
   minifi::controllers::ProxyConfiguration getProxy(core::ProcessContext& context);
 
   Aws::Client::ClientConfiguration client_config_;
-  Aws::Auth::AWSCredentials credentials_;
+  std::shared_ptr<Aws::Auth::AWSCredentialsProvider> credentials_provider_;
 };
 
 }  // namespace org::apache::nifi::minifi::aws::processors

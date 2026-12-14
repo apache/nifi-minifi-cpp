@@ -19,19 +19,22 @@
 
 namespace org::apache::nifi::minifi::aws::processors {
 
-std::optional<Aws::Auth::AWSCredentials> AwsProcessor::getAWSCredentialsFromControllerService(core::ProcessContext& context) const {
+std::shared_ptr<Aws::Auth::AWSCredentialsProvider> AwsProcessor::getAWSCredentialsProviderFromControllerService(core::ProcessContext& context) const {
   if (auto service = minifi::utils::parseOptionalControllerService<controllers::AWSCredentialsService>(context, AWSCredentialsProviderService, getUUID())) {
-    return service->getAWSCredentials();
+    if (auto provider = service->getAWSCredentialsProvider()) {
+      return provider;
+    } else {
+      throw Exception(PROCESS_SCHEDULE_EXCEPTION, "AWS credentials service is available but no credentials provider could be obtained");
+    }
   }
   logger_->log_debug("AWS credentials service could not be found");
-  return std::nullopt;
+  return nullptr;
 }
 
-std::optional<Aws::Auth::AWSCredentials> AwsProcessor::getAWSCredentials(core::ProcessContext& context) {
-  auto service_cred = getAWSCredentialsFromControllerService(context);
-  if (service_cred) {
+std::shared_ptr<Aws::Auth::AWSCredentialsProvider> AwsProcessor::getAWSCredentialsProvider(core::ProcessContext& context) {
+  if (auto service_credentials_provider = getAWSCredentialsProviderFromControllerService(context)) {
     logger_->log_info("AWS Credentials successfully set from controller service");
-    return service_cred;
+    return service_credentials_provider;
   }
 
   aws::AWSCredentialsProvider aws_credentials_provider;
@@ -48,7 +51,7 @@ std::optional<Aws::Auth::AWSCredentials> AwsProcessor::getAWSCredentials(core::P
     aws_credentials_provider.setUseDefaultCredentials(*use_credentials);
   }
 
-  return aws_credentials_provider.getAWSCredentials();
+  return aws_credentials_provider.getCredentialsProvider();
 }
 
 minifi::controllers::ProxyConfiguration AwsProcessor::getProxy(core::ProcessContext& context) {
@@ -98,12 +101,11 @@ void AwsProcessor::onSchedule(core::ProcessContext& context, core::ProcessSessio
   // throw here if the credentials provider service is set to an invalid value
   std::ignore = minifi::utils::parseOptionalControllerService<controllers::AWSCredentialsService>(context, AWSCredentialsProviderService, getUUID());
 
-  auto credentials = getAWSCredentials(context);
-  if (!credentials) {
+  credentials_provider_ = getAWSCredentialsProvider(context);
+  if (!credentials_provider_) {
     logger_->log_error("AWS Credentials have not been set!");
     throw Exception(PROCESS_SCHEDULE_EXCEPTION, "AWS Credentials have not been set!");
   }
-  credentials_ = credentials.value();
 
   auto proxy = getProxy(context);
   if (proxy.proxy_type != minifi::controllers::ProxyType::DIRECT) {

@@ -165,8 +165,8 @@ class FlowProcessorS3TestsFixture : public S3TestsFixture<T> {
     auto uuid = utils::IdGenerator::getIdGenerator()->generate();
     auto impl = std::unique_ptr<T>(  // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks)
       new T(core::ProcessorMetadata{.uuid = uuid, .name = "S3Processor", .logger = core::logging::LoggerFactory<T>::getLogger(uuid)},
-        [this](const Aws::Auth::AWSCredentials& credentials, const Aws::Client::ClientConfiguration& client_config, bool use_virtual_addressing) {
-          this->mock_s3_request_sender->setCredentials(credentials);
+        [this](const std::shared_ptr<Aws::Auth::AWSCredentialsProvider>& credentials_provider, const Aws::Client::ClientConfiguration& client_config, bool use_virtual_addressing) {
+          this->mock_s3_request_sender->setCredentialsProvider(credentials_provider);
           this->mock_s3_request_sender->setClientConfig(client_config);
           this->mock_s3_request_sender->setUseVirtualAddressing(use_virtual_addressing);
           return std::make_unique<minifi::aws::s3::S3Wrapper>(std::move(this->mock_s3_request_sender));
@@ -223,8 +223,8 @@ class FlowProducerS3TestsFixture : public S3TestsFixture<T> {
     this->mock_s3_request_sender_ptr = this->mock_s3_request_sender.get();
     auto impl = std::unique_ptr<T>(  // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks)
       new T(core::ProcessorMetadata{.uuid = uuid, .name = "S3Processor", .logger = core::logging::LoggerFactory<T>::getLogger(uuid)},
-        [this](const Aws::Auth::AWSCredentials& credentials, const Aws::Client::ClientConfiguration& client_config, bool use_virtual_addressing) {
-          this->mock_s3_request_sender->setCredentials(credentials);
+        [this](const std::shared_ptr<Aws::Auth::AWSCredentialsProvider>& credentials_provider, const Aws::Client::ClientConfiguration& client_config, bool use_virtual_addressing) {
+          this->mock_s3_request_sender->setCredentialsProvider(credentials_provider);
           this->mock_s3_request_sender->setClientConfig(client_config);
           this->mock_s3_request_sender->setUseVirtualAddressing(use_virtual_addressing);
           return std::make_unique<minifi::aws::s3::S3Wrapper>(std::move(this->mock_s3_request_sender));

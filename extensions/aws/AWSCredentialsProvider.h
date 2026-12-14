@@ -9,6 +9,7 @@
 #include <string>
 
 #include "aws/core/auth/AWSCredentials.h"
+#include "aws/core/auth/AWSCredentialsProvider.h"
 #include "minifi-cpp/core/logging/Logger.h"
 #include "core/logging/LoggerFactory.h"
 
@@ -27,8 +28,12 @@ class AWSCredentialsProvider {
   void setCredentialsFile(const std::string &credentials_file);
   [[nodiscard]] bool getUseDefaultCredentials() const;
   [[nodiscard]] std::optional<Aws::Auth::AWSCredentials> getAWSCredentials();
+  [[nodiscard]] std::shared_ptr<Aws::Auth::AWSCredentialsProvider> getCredentialsProvider() const;
 
  private:
+  [[nodiscard]] std::optional<Aws::Auth::AWSCredentials> getCredentialsFromDefaultChain(Aws::Auth::AWSCredentialsProvider& default_chain) const;
+  [[nodiscard]] std::optional<Aws::Auth::AWSCredentials> getStaticCredentials() const;
+
   bool use_default_credentials_;
   std::string access_key_;
   std::string secret_key_;

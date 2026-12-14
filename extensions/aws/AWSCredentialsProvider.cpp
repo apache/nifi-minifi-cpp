@@ -42,15 +42,39 @@ void AWSCredentialsProvider::setCredentialsFile(const std::string &credentials_f
 
 std::optional<Aws::Auth::AWSCredentials> AWSCredentialsProvider::getAWSCredentials() {
   if (use_default_credentials_) {
-    logger_->log_debug("Trying to use default AWS credentials provider chain.");
-    auto creds = Aws::Auth::DefaultAWSCredentialsProviderChain().GetAWSCredentials();
-    if (!creds.GetAWSAccessKeyId().empty() || !creds.GetAWSSecretKey().empty() || !creds.GetSessionToken().empty()) {
-      logger_->log_debug("AWS credentials found on the default AWS credentials provider chain.");
+    Aws::Auth::DefaultAWSCredentialsProviderChain default_credentials_chain;
+    if (auto creds = getCredentialsFromDefaultChain(default_credentials_chain)) {
       return creds;
     }
-    logger_->log_debug("No credentials were found through the default AWS credentials provider chain.");
   }
+  return getStaticCredentials();
+}
 
+std::shared_ptr<Aws::Auth::AWSCredentialsProvider> AWSCredentialsProvider::getCredentialsProvider() const {
+  if (use_default_credentials_) {
+    auto default_credentials_chain = std::make_shared<Aws::Auth::DefaultAWSCredentialsProviderChain>();
+    if (getCredentialsFromDefaultChain(*default_credentials_chain)) {
+      return default_credentials_chain;
+    }
+  }
+  if (auto static_credentials = getStaticCredentials()) {
+    return std::make_shared<Aws::Auth::SimpleAWSCredentialsProvider>(*static_credentials);
+  }
+  return nullptr;
+}
+
+std::optional<Aws::Auth::AWSCredentials> AWSCredentialsProvider::getCredentialsFromDefaultChain(Aws::Auth::AWSCredentialsProvider& default_chain) const {
+  logger_->log_debug("Trying to use default AWS credentials provider chain.");
+  auto creds = default_chain.GetAWSCredentials();
+  if (!creds.GetAWSAccessKeyId().empty() || !creds.GetAWSSecretKey().empty() || !creds.GetSessionToken().empty()) {
+    logger_->log_debug("AWS credentials found on the default AWS credentials provider chain.");
+    return creds;
+  }
+  logger_->log_debug("No credentials were found through the default AWS credentials provider chain.");
+  return std::nullopt;
+}
+
+std::optional<Aws::Auth::AWSCredentials> AWSCredentialsProvider::getStaticCredentials() const {
   if (!access_key_.empty() && !secret_key_.empty()) {
     logger_->log_debug("Using access key and secret key as AWS credentials.");
     return Aws::Auth::AWSCredentials(access_key_, secret_key_);

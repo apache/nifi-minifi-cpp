@@ -26,6 +26,17 @@ void AWSCredentialsService::onEnable() {
   if (const auto use_credentials = getProperty(UseDefaultCredentials.name) | minifi::utils::andThen(parsing::parseBool)) {
     aws_credentials_provider_.setUseDefaultCredentials(*use_credentials);
   }
+
+  std::lock_guard<std::mutex> lock(credentials_provider_mutex_);
+  credentials_provider_.reset();
+}
+
+std::shared_ptr<Aws::Auth::AWSCredentialsProvider> AWSCredentialsService::getAWSCredentialsProvider() {
+  std::lock_guard<std::mutex> lock(credentials_provider_mutex_);
+  if (!credentials_provider_) {
+    credentials_provider_ = aws_credentials_provider_.getCredentialsProvider();
+  }
+  return credentials_provider_;
 }
 
 std::optional<Aws::Auth::AWSCredentials> AWSCredentialsService::getAWSCredentials() {

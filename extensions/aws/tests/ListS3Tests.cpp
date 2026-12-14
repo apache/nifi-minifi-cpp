@@ -253,3 +253,36 @@ TEST_CASE_METHOD(ListS3TestsFixture, "Test truncated listing with versioning", "
   REQUIRE(mock_s3_request_sender_ptr->list_version_request.VersionIdMarkerHasBeenSet());
   REQUIRE(mock_s3_request_sender_ptr->list_version_request.GetVersionIdMarker() == S3_VERSION_ID_MARKER);
 }
+
+namespace {
+void setEnvironmentCredentials(const char* access_key, const char* secret_key) {
+#ifdef WIN32
+  _putenv_s("AWS_ACCESS_KEY_ID", access_key);
+  _putenv_s("AWS_SECRET_ACCESS_KEY", secret_key);
+#else
+  setenv("AWS_ACCESS_KEY_ID", access_key, 1);
+  setenv("AWS_SECRET_ACCESS_KEY", secret_key, 1);
+#endif
+}
+}  // namespace
+
+TEST_CASE_METHOD(ListS3TestsFixture, "Rotated default chain credentials are used without rescheduling", "[awsCredentials]") {
+  setBucket();
+
+  SECTION("Default credential chain set on the processor") {
+    setUseDefaultCredentialsChain(s3_processor);
+  }
+
+  SECTION("Default credential chain set on the AWS Credentials service") {
+    setUseDefaultCredentialsChain(aws_credentials_service);
+    setCredentialsService();
+  }
+
+  test_controller.runSession(plan, true);
+  REQUIRE(mock_s3_request_sender_ptr->getCredentials().GetAWSAccessKeyId() == "key");
+
+  setEnvironmentCredentials("rotated_key", "rotated_secret");
+  CHECK(mock_s3_request_sender_ptr->getCredentials().GetAWSAccessKeyId() == "rotated_key");
+  CHECK(mock_s3_request_sender_ptr->getCredentials().GetAWSSecretKey() == "rotated_secret");
+  setEnvironmentCredentials("key", "secret");
+}
