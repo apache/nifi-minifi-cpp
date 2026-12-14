@@ -13,9 +13,13 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN mkdir -p $MINIFI_BASE_DIR
 COPY . ${MINIFI_BASE_DIR}
 
+# The gcc images contain a GCC built from source, whose fixincludes step saved copies of some system headers (e.g. pthread.h) into include-fixed/
+# at the time the image was built. GCC uses these copies instead of the originals, so if a later glibc update changes these headers, the stale
+# copies no longer match the rest of glibc, and compiling anything which includes <mutex>, <thread>, <filesystem> etc. fails.
+# The bootstrap script installs packages which can pull in a glibc update, so update glibc now, and regenerate the fixed headers with mkheaders.
+RUN apt update && apt install -y --only-upgrade libc6-dev && /usr/local/libexec/gcc/*/*/install-tools/mkheaders
 
-RUN apt update && apt install -y sudo python3-venv
-
+RUN apt install -y sudo python3-venv
 
 RUN cd $MINIFI_BASE_DIR/bootstrap && python3 -m venv venv && . venv/bin/activate \
                                        && pip install -r requirements.txt \
