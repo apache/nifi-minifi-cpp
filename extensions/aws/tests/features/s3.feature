@@ -235,7 +235,9 @@ Feature: Sending data from MiNiFi-C++ to an AWS server
     When all instances start up
 
     Then a single file with the content "test" is placed in the "/tmp/output" directory in less than 20 seconds
-    And no errors were generated on the http-proxy regarding "s3-server-${scenario_id}:9090"
+
+    When MiNiFi is stopped
+    Then no errors were generated on the http-proxy regarding "s3-server-${scenario_id}:9090"
 
   Scenario: A MiNiFi instance can download s3 bucket objects via a http-proxy using proxy configuration service
     Given a GetFile processor with the "Input Directory" property set to "/tmp/input"
@@ -264,7 +266,9 @@ Feature: Sending data from MiNiFi-C++ to an AWS server
     When all instances start up
 
     Then a single file with the content "test" is placed in the "/tmp/output" directory in less than 60 seconds
-    And no errors were generated on the http-proxy regarding "s3-server-${scenario_id}:9090"
+
+    When MiNiFi is stopped
+    Then no errors were generated on the http-proxy regarding "s3-server-${scenario_id}:9090"
 
   Scenario: A MiNiFi instance can list an S3 bucket directly
     Given a GetFile processor with the "Input Directory" property set to "/tmp/input"

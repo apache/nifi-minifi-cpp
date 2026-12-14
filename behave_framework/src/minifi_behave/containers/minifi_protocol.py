@@ -2,11 +2,12 @@
 # SPDX-FileCopyrightText: See the NOTICE file distributed with this work for additional information regarding copyright ownership
 # SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from minifi_behave.minifi.flow_definition import FlowDefinition
 
 
+@runtime_checkable
 class MinifiProtocol(Protocol):
     flow_definition: FlowDefinition
 
