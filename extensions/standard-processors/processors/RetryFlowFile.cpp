@@ -63,7 +63,7 @@ void RetryFlowFile::onTrigger(core::ProcessContext& context, core::ProcessSessio
     flow_file->setAttribute(retry_attribute_, std::to_string(retry_property_value + 1));
     if (penalize_retries_) {
       if (penalty_strategy_ == retry_flow_file::PenaltyStrategy::Exponential) {
-        session.penalize(flow_file, retry_property_value, maximum_penalty_);
+        session.penalize_exp(flow_file, retry_property_value, maximum_penalty_);
       } else {
         session.penalize(flow_file);
       }

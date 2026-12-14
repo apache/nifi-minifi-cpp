@@ -71,7 +71,7 @@ class ProcessSession : public virtual ReferenceContainer {
   // Penalize the flow
   virtual void penalize(const std::shared_ptr<core::FlowFile> &flow) = 0;
   // Penalize the flow for min(penalization period * 2^exponent, max_penalty)
-  virtual void penalize(const std::shared_ptr<core::FlowFile> &flow, uint64_t exponent, std::chrono::milliseconds max_penalty) = 0;
+  virtual void penalize_exp(const std::shared_ptr<core::FlowFile> &flow, uint64_t exponent, std::chrono::milliseconds max_penalty) = 0;
 
   virtual bool outgoingConnectionsFull(const std::string& relationship) = 0;
 
