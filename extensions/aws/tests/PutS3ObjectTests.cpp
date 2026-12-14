@@ -103,8 +103,7 @@ TEST_CASE_METHOD(PutS3ObjectTestsFixture, "Test incomplete credentials in creden
   setBucket();
   plan->setProperty(aws_credentials_service, "Secret Key", "secret");
   setCredentialsService();
-  REQUIRE_THROWS_AS(test_controller.runSession(plan), minifi::Exception);
-  REQUIRE(verifyLogLinePresenceInPollTime(std::chrono::seconds(3), "AWS Credentials have not been set!"));
+  REQUIRE_THROWS_WITH(test_controller.runSession(plan), "Process Schedule Operation: AWS credentials service is available but no credentials provider could be obtained");
 
   // Test that no invalid credentials file was set from previous properties
   REQUIRE_FALSE(LogTestController::getInstance().contains("load configure file failed", std::chrono::seconds(0), std::chrono::milliseconds(0)));

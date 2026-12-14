@@ -5,11 +5,13 @@
 #pragma once
 
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <utility>
 
 #include "aws/core/auth/AWSCredentials.h"
+#include "aws/core/auth/AWSCredentialsProvider.h"
 
 #include "core/controller/ControllerServiceBase.h"
 #include "core/logging/LoggerFactory.h"
@@ -64,12 +66,15 @@ class AWSCredentialsService : public core::controller::ControllerServiceBase, pu
   [[nodiscard]] ControllerServiceHandle* getControllerServiceHandle() override {return this;}
 
   std::optional<Aws::Auth::AWSCredentials> getAWSCredentials();
+  std::shared_ptr<Aws::Auth::AWSCredentialsProvider> getAWSCredentialsProvider();
 
  private:
   friend class ::AWSCredentialsServiceTestAccessor;
 
   std::optional<Aws::Auth::AWSCredentials> aws_credentials_;
   AWSCredentialsProvider aws_credentials_provider_;
+  std::mutex credentials_provider_mutex_;
+  std::shared_ptr<Aws::Auth::AWSCredentialsProvider> credentials_provider_;
 };
 
 }  // namespace org::apache::nifi::minifi::aws::controllers
