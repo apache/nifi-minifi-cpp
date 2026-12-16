@@ -143,6 +143,14 @@ def _conan_build_env_prefix(minifi_options: MinifiOptions) -> str:
     return ""
 
 
+def _windows_installer_env_cleanup_prefix() -> str:
+    # Windows Installer (used by WiX light.exe for ICE validation) fails with error 1719 if the
+    # environment block is larger than 32K characters, so remove some large unneeded variables
+    if platform.system() != "Windows":
+        return ""
+    return 'set "Path_HKLM=" && set "Path_HKCU=" && set "__VSCMD_PREINIT_PATH=" && set "_OLD_VIRTUAL_PATH=" && '
+
+
 def _cargo_path_prefix() -> str:
     if platform.system() == "Windows":
         return ""
@@ -173,7 +181,7 @@ def do_build(minifi_options: MinifiOptions, package_manager: PackageManager):
 
 
 def do_package(minifi_options: MinifiOptions, package_manager: PackageManager):
-    build_cmd = f'{_cargo_path_prefix()}{_conan_build_env_prefix(minifi_options)}cmake --build "{minifi_options.build_dir!s}" --target package {minifi_options.create_cmake_build_flags_str()}'
+    build_cmd = f'{_cargo_path_prefix()}{_conan_build_env_prefix(minifi_options)}{_windows_installer_env_cleanup_prefix()}cmake --build "{minifi_options.build_dir!s}" --target package {minifi_options.create_cmake_build_flags_str()}'
     return package_manager.run_cmd(build_cmd)
 
 
