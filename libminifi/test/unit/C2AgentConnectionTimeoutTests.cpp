@@ -129,31 +129,32 @@ TEST_CASE_METHOD(C2AgentConnectionTimeoutTestFixture, "Stopping the C2 agent sto
 
 TEST_CASE_METHOD(C2AgentConnectionTimeoutTestFixture, "The C2 disconnection time is persisted on startup", "[c2connectiontimeout]") {
   configuration_->set(Configuration::nifi_c2_connection_timeout, "1 min");
-  const auto before_start = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+  const auto before_start = std::chrono::steady_clock::now();
   startAgent();
 
   const auto persisted = c2::C2DisconnectedSinceFile{}.read();
   REQUIRE(persisted);
-  CHECK(*persisted >= before_start);
-  CHECK(*persisted <= std::chrono::system_clock::now());
+  CHECK(std::chrono::abs(*persisted - before_start) <= 2s);
 }
 
 TEST_CASE_METHOD(C2AgentConnectionTimeoutTestFixture, "Persisted C2 disconnection time older than the timeout causes shutdown after the first heartbeat",
     "[c2connectiontimeout]") {
   configuration_->set(Configuration::nifi_c2_connection_timeout, "10 min");
-  const auto persisted = std::chrono::system_clock::now() - 1h;
+  const auto persisted = std::chrono::steady_clock::now() - 1h;
   c2::C2DisconnectedSinceFile{}.write(persisted);
   startAgent();
 
   REQUIRE(utils::verifyEventHappenedInPollTime(3s, [&] { return shutdown_request_count_ > 0; }, 10ms));
   CHECK(last_shutdown_type_ == ShutdownType::SHUTDOWN);
   CHECK(last_exit_code_ == c2::C2_CONNECTION_TIMEOUT_EXIT_CODE);
-  CHECK(c2::C2DisconnectedSinceFile{}.read() == std::chrono::floor<std::chrono::seconds>(persisted));
+  const auto read_back = c2::C2DisconnectedSinceFile{}.read();
+  REQUIRE(read_back);
+  CHECK(std::chrono::abs(*read_back - persisted) <= 2s);
 }
 
 TEST_CASE_METHOD(C2AgentConnectionTimeoutTestFixture, "Persisted C2 disconnection time shortens the remaining timeout", "[c2connectiontimeout]") {
   configuration_->set(Configuration::nifi_c2_connection_timeout, "5 sec");
-  c2::C2DisconnectedSinceFile{}.write(std::chrono::system_clock::now() - 2s);
+  c2::C2DisconnectedSinceFile{}.write(std::chrono::steady_clock::now() - 2s);
   startAgent();
 
   std::this_thread::sleep_for(1s);
@@ -177,14 +178,13 @@ TEST_CASE_METHOD(C2AgentConnectionTimeoutTestFixture, "Restarting the C2 agent d
 TEST_CASE_METHOD(C2AgentConnectionTimeoutTestFixture, "Invalid persisted C2 disconnection time is replaced", "[c2connectiontimeout]") {
   configuration_->set(Configuration::nifi_c2_connection_timeout, "1 min");
   writeC2DisconnectedSinceFile("yesterday");
-  const auto before_start = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+  const auto before_start = std::chrono::steady_clock::now();
   startAgent();
 
   REQUIRE(LogTestController::getInstance().contains("Invalid unix timestamp 'yesterday'", 1s));
   const auto persisted = c2::C2DisconnectedSinceFile{}.read();
   REQUIRE(persisted);
-  CHECK(*persisted >= before_start);
-  CHECK(*persisted <= std::chrono::system_clock::now());
+  CHECK(std::chrono::abs(*persisted - before_start) <= 2s);
 }
 
 }  // namespace org::apache::nifi::minifi::test

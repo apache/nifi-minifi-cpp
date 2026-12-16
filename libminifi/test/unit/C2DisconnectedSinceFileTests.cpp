@@ -11,6 +11,7 @@
 #include "unit/Catch.h"
 #include "unit/TestBase.h"
 #include "utils/Environment.h"
+#include "utils/StringUtils.h"
 #include "utils/file/FileUtils.h"
 
 using namespace std::literals::chrono_literals;
@@ -48,31 +49,41 @@ TEST_CASE_METHOD(C2DisconnectedSinceFileTestFixture, "Reading a missing file ret
 
 TEST_CASE_METHOD(C2DisconnectedSinceFileTestFixture, "Written time can be read back with second precision", "[c2disconnectedsincefile]") {
   const c2::C2DisconnectedSinceFile file;
-  const auto disconnected_since = std::chrono::system_clock::now() - 1h;
+  const auto disconnected_since = std::chrono::steady_clock::now() - 1h;
   file.write(disconnected_since);
 
-  CHECK(minifi::utils::file::get_content(file_path_) == std::to_string(std::chrono::floor<std::chrono::seconds>(disconnected_since.time_since_epoch()).count()));
-  CHECK(file.read() == std::chrono::floor<std::chrono::seconds>(disconnected_since));
+  const auto unix_timestamp = minifi::utils::string::parseNumber<int64_t>(minifi::utils::file::get_content(file_path_));
+  REQUIRE(unix_timestamp);
+  CHECK(std::chrono::abs(std::chrono::seconds{*unix_timestamp} - (std::chrono::system_clock::now() - 1h).time_since_epoch()) <= 2s);
+  const auto read_back = file.read();
+  REQUIRE(read_back);
+  CHECK(std::chrono::abs(*read_back - disconnected_since) <= 2s);
   CHECK_FALSE(std::filesystem::exists(minifi_home_ / "c2_disconnected_since.tmp"));
 }
 
 TEST_CASE_METHOD(C2DisconnectedSinceFileTestFixture, "Writing replaces the previous time", "[c2disconnectedsincefile]") {
   const c2::C2DisconnectedSinceFile file;
-  file.write(std::chrono::system_clock::now() - 2h);
-  const auto disconnected_since = std::chrono::system_clock::now() - 1h;
+  file.write(std::chrono::steady_clock::now() - 2h);
+  const auto disconnected_since = std::chrono::steady_clock::now() - 1h;
   file.write(disconnected_since);
 
-  CHECK(file.read() == std::chrono::floor<std::chrono::seconds>(disconnected_since));
+  const auto read_back = file.read();
+  REQUIRE(read_back);
+  CHECK(std::chrono::abs(*read_back - disconnected_since) <= 2s);
 }
 
 TEST_CASE_METHOD(C2DisconnectedSinceFileTestFixture, "Surrounding whitespace is ignored", "[c2disconnectedsincefile]") {
-  std::ofstream{file_path_} << " 1700000000\n";
-  CHECK(c2::C2DisconnectedSinceFile{}.read() == std::chrono::system_clock::time_point{std::chrono::seconds{1700000000}});
+  const auto unix_timestamp = std::chrono::floor<std::chrono::seconds>((std::chrono::system_clock::now() - 1h).time_since_epoch()).count();
+  std::ofstream{file_path_} << " " << unix_timestamp << "\n";
+
+  const auto read_back = c2::C2DisconnectedSinceFile{}.read();
+  REQUIRE(read_back);
+  CHECK(std::chrono::abs(*read_back - (std::chrono::steady_clock::now() - 1h)) <= 2s);
 }
 
 TEST_CASE_METHOD(C2DisconnectedSinceFileTestFixture, "Removing deletes the file", "[c2disconnectedsincefile]") {
   const c2::C2DisconnectedSinceFile file;
-  file.write(std::chrono::system_clock::now());
+  file.write(std::chrono::steady_clock::now());
   REQUIRE(std::filesystem::exists(file_path_));
 
   file.remove();

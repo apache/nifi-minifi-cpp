@@ -236,7 +236,7 @@ class C2Agent : public state::UpdateController {
   utils::file::AssetManager* asset_manager_;
   std::optional<std::chrono::milliseconds> c2_connection_timeout_;
   C2DisconnectedSinceFile c2_disconnected_since_file_;
-  std::chrono::system_clock::time_point c2_connection_timeout_start_;
+  std::chrono::steady_clock::time_point c2_connection_timeout_start_;
   bool c2_connected_{false};
 };
 

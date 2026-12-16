@@ -255,7 +255,7 @@ void C2Agent::performHeartBeat() {
 
   const bool heartbeat_succeeded = response.getStatus().getState() != state::UpdateState::READ_ERROR;
   if (heartbeat_succeeded) {
-    c2_connection_timeout_start_ = std::chrono::system_clock::now();
+    c2_connection_timeout_start_ = std::chrono::steady_clock::now();
   }
   if (heartbeat_succeeded && !c2_connected_) {
     handleC2Reconnection();
@@ -274,14 +274,13 @@ void C2Agent::performHeartBeat() {
 
 void C2Agent::restoreC2ConnectionTimeoutStart() {
   c2_connected_ = false;
-  c2_connection_timeout_start_ = std::chrono::system_clock::now();
+  c2_connection_timeout_start_ = std::chrono::steady_clock::now();
   if (!c2_connection_timeout_) {
     return;
   }
 
   if (const auto persisted = c2_disconnected_since_file_.read()) {
     c2_connection_timeout_start_ = *persisted;
-    logger_->log_info("C2 agent has been disconnected since {}", utils::timeutils::getTimeStr(c2_connection_timeout_start_));
     return;
   }
   c2_disconnected_since_file_.write(c2_connection_timeout_start_);
@@ -1020,7 +1019,7 @@ utils::TaskRescheduleInfo C2Agent::produce() {
       }
     }
 
-    if (c2_connection_timeout_ && controller_running_ && std::chrono::system_clock::now() - c2_connection_timeout_start_ > *c2_connection_timeout_) {
+    if (c2_connection_timeout_ && controller_running_ && std::chrono::steady_clock::now() - c2_connection_timeout_start_ > *c2_connection_timeout_) {
       logger_->log_error("C2 connection timeout exceeded, shutting down...");
       request_shutdown_(minifi::ShutdownType::SHUTDOWN, C2_CONNECTION_TIMEOUT_EXIT_CODE);
       return utils::TaskRescheduleInfo::Done();
