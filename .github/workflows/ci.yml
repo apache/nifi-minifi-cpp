@@ -219,8 +219,11 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-2022-sccache-
       - name: Set up Python
-        run: choco install -y python sccache && refreshenv
-        shell: cmd
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba  # v0.0.11
       - name: Install sqliteodbc driver
         run: |
           Invoke-WebRequest -Uri "http://www.ch-werner.de/sqliteodbc/sqliteodbc_w64.exe" -OutFile "sqliteodbc_w64.exe"
@@ -240,7 +243,7 @@ jobs:
         working-directory: bootstrap
         run: |
           python -m venv venv && venv\Scripts\activate && pip install -r requirements.txt && ^
-          python main.py --noninteractive --skip-compiler-install --minifi-options="%WINDOWS_MINIFI_OPTIONS%" --cmake-options="-DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache"
+          python main.py --noninteractive --skip-compiler-install --minifi-options="%WINDOWS_MINIFI_OPTIONS%" --cmake-options="-DCMAKE_C_COMPILER_LAUNCHER=%SCCACHE_PATH:\=/%.exe -DCMAKE_CXX_COMPILER_LAUNCHER=%SCCACHE_PATH:\=/%.exe"
         shell: cmd
       - name: Upload conan packages
         if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'apache/nifi-minifi-cpp'
