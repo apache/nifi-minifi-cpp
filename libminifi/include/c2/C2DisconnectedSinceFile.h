@@ -16,7 +16,7 @@ namespace org::apache::nifi::minifi::c2 {
 
 class C2DisconnectedSinceFile {
  public:
-  static constexpr std::string_view FileName = "c2_disconnected_since";
+  static constexpr std::string_view FileName = "c2_disconnected_since.txt";
 
   C2DisconnectedSinceFile();
 
