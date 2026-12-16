@@ -144,8 +144,8 @@ def _conan_build_env_prefix(minifi_options: MinifiOptions) -> str:
 
 
 def _windows_installer_env_cleanup_prefix() -> str:
-    # Windows Installer (used by WiX light.exe for ICE validation) fails with error 1719 if the
-    # environment block is larger than 32K characters, so remove some large unneeded variables
+    # Windows Installer (used by WiX light.exe for ICE validation) fails with error 1719 if the environment block is larger
+    # than 32K characters (see https://stackoverflow.com/a/9722623), so remove some large unneeded variables
     if platform.system() != "Windows":
         return ""
     return 'set "Path_HKLM=" && set "Path_HKCU=" && set "__VSCMD_PREINIT_PATH=" && set "_OLD_VIRTUAL_PATH=" && '
