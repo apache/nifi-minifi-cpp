@@ -43,6 +43,7 @@ void C2DisconnectedSinceFile::write(std::chrono::system_clock::time_point discon
   {
     std::ofstream file{tmp_path, std::ios::trunc};
     file << unix_timestamp;
+    file.close();
     if (!file) {
       logger_->log_error("Failed to write C2 disconnection time to {}", tmp_path);
       return;
