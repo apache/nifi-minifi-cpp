@@ -241,7 +241,7 @@ jobs:
         working-directory: bootstrap
         run: |
           python -m venv venv && venv\Scripts\activate && pip install -r requirements.txt && ^
-          python main.py --noninteractive --skip-compiler-install --minifi-options="%WINDOWS_MINIFI_OPTIONS%" --cmake-options="-DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache"
+          python main.py --noninteractive --skip-compiler-install --minifi-options="%WINDOWS_MINIFI_OPTIONS%" --cmake-options="-DCMAKE_C_COMPILER_LAUNCHER=%SCCACHE_PATH:\=/%.exe -DCMAKE_CXX_COMPILER_LAUNCHER=%SCCACHE_PATH:\=/%.exe"
         shell: cmd
       - name: Upload conan packages
         if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'apache/nifi-minifi-cpp'
