@@ -9,6 +9,7 @@
 #include <thread>
 #include <vector>
 #include <algorithm>
+#include <array>
 #include "unit/TestBase.h"
 #include "unit/Catch.h"
 #include "core/Core.h"
@@ -367,6 +368,26 @@ TEST_CASE("FileUtils::get_permission_string", "[TestGetPermissionString]") {
   auto perms = FileUtils::get_permission_string(path);
   REQUIRE(perms != std::nullopt);
   REQUIRE(*perms == "rw-r--r--");
+}
+
+TEST_CASE("FileUtils::get_file_group returns the group of the file", "[TestGetFileGroup]") {
+  TestController testController;
+
+  auto dir = testController.createTempDirectory();
+  auto path = dir / "test_file.txt";
+  std::ofstream outfile(path, std::ios::out | std::ios::binary);
+
+  struct stat info = {};
+  REQUIRE(stat(path.c_str(), &info) == 0);
+  struct group expected_group = {};
+  struct group* expected_group_result = nullptr;
+  std::array<char, 1024> buffer{};
+  REQUIRE(getgrgid_r(info.st_gid, &expected_group, buffer.data(), buffer.size(), &expected_group_result) == 0);
+  REQUIRE(expected_group_result != nullptr);
+
+  auto group = FileUtils::get_file_group(path);
+  REQUIRE(group != std::nullopt);
+  CHECK(*group == expected_group.gr_name);
 }
 #endif
 
