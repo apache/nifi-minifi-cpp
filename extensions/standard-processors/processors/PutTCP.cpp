@@ -166,6 +166,7 @@ void PutTCP::processFlowFile(const std::shared_ptr<utils::net::ConnectionHandler
   if (operation_error && connection_handler->hasBeenUsed()) {
     logger_->log_warn("{} with reused connection, retrying...", operation_error.message());
     connection_handler->reset();
+    flow_file_content_stream->seek(0);
     operation_error = sendFlowFileContent(connection_handler, flow_file_content_stream);
   }
 
