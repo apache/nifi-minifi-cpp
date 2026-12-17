@@ -8,6 +8,7 @@
 #include <cinttypes>
 #include <ctime>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <memory>
 #include <set>
@@ -209,6 +210,23 @@ void ProcessSessionImpl::penalize(const std::shared_ptr<core::FlowFile> &flow) {
   const std::chrono::milliseconds penalization_period = process_context_->getProcessor().getPenalizationPeriod();
   logger_->log_info("Penalizing {} for {} at {}", flow->getUUIDStr(), penalization_period, process_context_->getProcessor().getName());
   std::dynamic_pointer_cast<FlowFileImpl>(flow)->penalize(penalization_period);
+}
+
+void ProcessSessionImpl::penalize_exp(const std::shared_ptr<FlowFile> &flow, const uint64_t exponent, const std::chrono::milliseconds max_penalty) {
+  const std::chrono::milliseconds penalization_period = process_context_->getProcessor().getPenalizationPeriod();
+
+  const bool would_overflow = exponent >= std::numeric_limits<std::chrono::milliseconds::rep>::digits;
+  // Short circuit to max if the exponent would overflow the representation (overshift is UB), or:
+  // if dividing the max by 2^exp is lower than the penalization period, then multiplying the
+  // penalization period by 2^exp will be larger than the max, and we should clamp to max,
+  // but doing the multiply / left shift might end up losing significant digits and turning lower.
+  // e.g. in 16 bit 0x1001 << 4 == 0x0010, which is smaller than the original. By going the other way,
+  // we can't go lower than 0, and as long as we don't shift by more than the full width, it's defined.
+  const bool exceeds_upper_bound = would_overflow || penalization_period.count() > max_penalty.count() >> exponent;
+  const std::chrono::milliseconds penalty = exceeds_upper_bound ? max_penalty : std::chrono::milliseconds{penalization_period.count() << exponent};
+
+  logger_->log_info("Penalizing {} for {} at {}", flow->getUUIDStr(), penalty, process_context_->getProcessor().getName());
+  std::dynamic_pointer_cast<FlowFileImpl>(flow)->penalize(penalty);
 }
 
 void ProcessSessionImpl::transfer(const std::shared_ptr<core::FlowFile>& flow, const Relationship& relationship) {

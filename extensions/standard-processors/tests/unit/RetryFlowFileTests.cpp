@@ -18,6 +18,9 @@
 #include "processors/LogAttribute.h"
 #include "utils/file/FileUtils.h"
 #include "unit/TestUtils.h"
+#include "unit/SingleProcessorTestController.h"
+#include "unit/ProcessorUtils.h"
+#include "catch2/generators/catch_generators.hpp"
 
 namespace {
 using std::optional;
@@ -204,5 +207,53 @@ TEST_CASE_METHOD(RetryFlowFileTest, "Simple file passthrough", "[executePythonPr
   retryRoutingTest(   "flowfile.retries",  1,          failure, false,    "flowfile.retries",         "1", {},    {},    {}, "Fail on Reuse", false); // NOLINT
   retryRoutingTest(   "flowfile.retries",  1,            retry,  true,    "flowfile.retries",         "1", {},    {},    {}, "Warn on Reuse", false); // NOLINT
   retryRoutingTest(   "flowfile.retries",  1,            retry,  true,    "flowfile.retries",         "1", {},    {},    {},   "Reset Reuse", false); // NOLINT
+}
+
+struct ExponentialPenaltyTestCase {
+  std::string retries_before_processing;
+  std::string maximum_penalty;
+  std::string expected_log;
+};
+
+TEST_CASE("RetryFlowFile exponential penalty") {
+  using RetryFlowFile = org::apache::nifi::minifi::processors::RetryFlowFile;
+
+  const auto [retries_before_processing, maximum_penalty, expected_log] = GENERATE(
+      ExponentialPenaltyTestCase{"0", "10 min", "for 1000ms"},
+      ExponentialPenaltyTestCase{"1", "10 min", "for 2000ms"},
+      ExponentialPenaltyTestCase{"3", "10 min", "for 8000ms"},
+      ExponentialPenaltyTestCase{"3", "5 sec", "for 5000ms"},
+      ExponentialPenaltyTestCase{"100", "10 min", "for 600000ms"},
+      ExponentialPenaltyTestCase{"256", "10 min", "for 600000ms"},
+      ExponentialPenaltyTestCase{"10000", "10 min", "for 600000ms"});
+
+  minifi::test::SingleProcessorTestController controller{minifi::test::utils::make_processor<RetryFlowFile>("RetryFlowFile")};
+  LogTestController::getInstance().setDebug<core::ProcessSession>();
+  auto* retry_flow_file = controller.getProcessor();
+  retry_flow_file->setPenalizationPeriod(1s);
+  REQUIRE(retry_flow_file->setProperty(RetryFlowFile::MaximumRetries.name, "999999"));
+  REQUIRE(retry_flow_file->setProperty(RetryFlowFile::PenaltyStrategy.name, "Exponential"));
+  REQUIRE(retry_flow_file->setProperty(RetryFlowFile::MaximumPenalty.name, maximum_penalty));
+
+  controller.trigger("data", {{"flowfile.retries", retries_before_processing}});
+
+  CHECK(LogTestController::getInstance().contains(expected_log, 0s));
+  LogTestController::getInstance().reset();
+}
+
+TEST_CASE("RetryFlowFile exponential penalty is not applied when Penalize Retries is false") {
+  using RetryFlowFile = org::apache::nifi::minifi::processors::RetryFlowFile;
+
+  minifi::test::SingleProcessorTestController controller{minifi::test::utils::make_processor<RetryFlowFile>("RetryFlowFile")};
+  LogTestController::getInstance().setDebug<core::ProcessSession>();
+  auto* retry_flow_file = controller.getProcessor();
+  REQUIRE(retry_flow_file->setProperty(RetryFlowFile::PenalizeRetries.name, "false"));
+  REQUIRE(retry_flow_file->setProperty(RetryFlowFile::PenaltyStrategy.name, "Exponential"));
+
+  const auto result = controller.trigger("data", {{"flowfile.retries", "1"}});
+
+  CHECK(result.at(RetryFlowFile::Retry).size() == 1);
+  CHECK_FALSE(LogTestController::getInstance().contains("Penalizing", 0s));
+  LogTestController::getInstance().reset();
 }
 }  // namespace
