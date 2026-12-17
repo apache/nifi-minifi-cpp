@@ -77,6 +77,11 @@ std::optional<std::chrono::system_clock::time_point> parseRfc3339(const std::str
   if (stream.fail())
     return std::nullopt;
 
+  constexpr auto min_day = std::chrono::floor<date::days>(std::chrono::system_clock::time_point::min()) + date::days{1};
+  constexpr auto max_day = std::chrono::floor<date::days>(std::chrono::system_clock::time_point::max()) - date::days{1};
+  if (!date_part.ok() || date::sys_days{date_part} < min_day || date::sys_days{date_part} > max_day)
+    return std::nullopt;
+
   constexpr std::string_view accepted_delimiters = "tT_ ";
   char delimiter_char = 0;
   stream.get(delimiter_char);

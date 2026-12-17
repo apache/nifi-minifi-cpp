@@ -286,6 +286,12 @@ TEST_CASE("Parse RFC3339", "[parseRfc3339]") {
   auto expected_micro_second = sys_days(2023_y / 03 / 01) + 19h + 04min + 55s + 190999us;
 
   CHECK(parseRfc3339("2023-03-01T19:04:55Z") == expected_second);
+
+  if (std::chrono::floor<date::days>(std::chrono::system_clock::time_point::max()) > sys_days(9999_y / 12 / 31) + date::days{1}) {
+    CHECK(parseRfc3339("9999-12-31T23:59:59Z") == sys_days(9999_y / 12 / 31) + 23h + 59min + 59s);
+  } else {
+    CHECK_FALSE(parseRfc3339("9999-12-31T23:59:59Z"));
+  }
   CHECK(parseRfc3339("2023-03-01T19:04:55.1Z") == expected_tenth_second);
   CHECK(parseRfc3339("2023-03-01T19:04:55.19Z") == expected_milli_second);
   CHECK(parseRfc3339("2023-03-01T19:04:55.190Z") == expected_milli_second);

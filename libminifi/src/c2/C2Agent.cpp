@@ -26,6 +26,7 @@
 #include "utils/Environment.h"
 #include "utils/Monitors.h"
 #include "utils/StringUtils.h"
+#include "utils/TimeUtil.h"
 #include "minifi-cpp/io/ArchiveStream.h"
 #include "io/StreamPipe.h"
 #include "utils/Id.h"
@@ -115,7 +116,7 @@ void C2Agent::start() {
   if (controller_running_) {
     return;
   }
-  last_successful_heartbeat_ = std::chrono::steady_clock::now();
+  restoreC2ConnectionTimeoutStart();
   task_ids_.clear();
   for (const auto& function : functions_) {
     utils::Identifier uuid = utils::IdGenerator::getIdGenerator()->generate();
@@ -252,8 +253,14 @@ void C2Agent::performHeartBeat() {
   }
   C2Payload response = protocol_->consumePayload(payload);
 
-  if (response.getStatus().getState() != state::UpdateState::READ_ERROR) {
-    last_successful_heartbeat_ = std::chrono::steady_clock::now();
+  const bool heartbeat_succeeded = response.getStatus().getState() != state::UpdateState::READ_ERROR;
+  if (heartbeat_succeeded) {
+    c2_connection_timeout_start_ = std::chrono::steady_clock::now();
+  }
+  if (heartbeat_succeeded && !c2_connected_) {
+    handleC2Reconnection();
+  } else if (!heartbeat_succeeded && c2_connected_) {
+    handleC2Disconnection();
   }
 
   enqueue_c2_server_response(std::move(response));
@@ -263,6 +270,32 @@ void C2Agent::performHeartBeat() {
   for (auto& reporter : heartbeat_protocols_) {
     reporter->heartbeat(payload);
   }
+}
+
+void C2Agent::restoreC2ConnectionTimeoutStart() {
+  c2_connected_ = false;
+  c2_connection_timeout_start_ = std::chrono::steady_clock::now();
+  if (!c2_connection_timeout_) {
+    return;
+  }
+
+  if (const auto persisted = c2_disconnected_since_file_.read()) {
+    c2_connection_timeout_start_ = *persisted;
+    return;
+  }
+  c2_disconnected_since_file_.write(c2_connection_timeout_start_);
+}
+
+void C2Agent::handleC2Disconnection() {
+  c2_connected_ = false;
+  if (c2_connection_timeout_) {
+    c2_disconnected_since_file_.write(c2_connection_timeout_start_);
+  }
+}
+
+void C2Agent::handleC2Reconnection() {
+  c2_connected_ = true;
+  c2_disconnected_since_file_.remove();
 }
 
 void C2Agent::serializeMetrics(C2Payload &metric_payload, const std::string &name, const std::vector<state::response::SerializedResponseNode> &metrics, bool is_container, bool is_collapsible) {
@@ -975,12 +1008,18 @@ utils::TaskRescheduleInfo C2Agent::produce() {
     }
     catch (const std::exception &e) {
       logger_->log_error("Exception occurred while performing heartbeat. type: {}, what: {}", typeid(e).name(), e.what());
+      if (c2_connected_) {
+        handleC2Disconnection();
+      }
     }
     catch (...) {
       logger_->log_error("Unknown exception occurred while performing heartbeat, type: {}", getCurrentExceptionTypeName());
+      if (c2_connected_) {
+        handleC2Disconnection();
+      }
     }
 
-    if (c2_connection_timeout_ && controller_running_ && std::chrono::steady_clock::now() - last_successful_heartbeat_ > *c2_connection_timeout_) {
+    if (c2_connection_timeout_ && controller_running_ && std::chrono::steady_clock::now() - c2_connection_timeout_start_ > *c2_connection_timeout_) {
       logger_->log_error("C2 connection timeout exceeded, shutting down...");
       request_shutdown_(minifi::ShutdownType::SHUTDOWN, C2_CONNECTION_TIMEOUT_EXIT_CODE);
       return utils::TaskRescheduleInfo::Done();
