@@ -206,3 +206,37 @@ TEST_CASE("Test usage of ExtractText in regex mode with large regex matches", "[
   REQUIRE(LogTestController::getInstance().contains("key:RegexAttr.0 value:80"));
   LogTestController::getInstance().reset();
 }
+
+TEST_CASE("ExtractText in regex mode with repeating capture group terminates on empty matches", "[extracttextRegexTest]") {
+  TestController test_controller;
+  LogTestController::getInstance().setTrace<org::apache::nifi::minifi::processors::ExtractText>();
+  LogTestController::getInstance().setTrace<org::apache::nifi::minifi::processors::GetFile>();
+  LogTestController::getInstance().setTrace<org::apache::nifi::minifi::processors::LogAttribute>();
+
+  std::shared_ptr<TestPlan> plan = test_controller.createPlan();
+
+  auto dir = test_controller.createTempDirectory();
+  REQUIRE(!dir.empty());
+  auto getfile = plan->addProcessor("GetFile", "GetFile");
+  plan->setProperty(getfile, org::apache::nifi::minifi::processors::GetFile::Directory, dir.string());
+  plan->setProperty(getfile, org::apache::nifi::minifi::processors::GetFile::KeepSourceFile, "true");
+
+  auto extract_text_processor = plan->addProcessor("ExtractText", "ExtractText", core::Relationship("success", "description"), true);
+  plan->setProperty(extract_text_processor, org::apache::nifi::minifi::processors::ExtractText::RegexMode, "true");
+  plan->setProperty(extract_text_processor, org::apache::nifi::minifi::processors::ExtractText::EnableRepeatingCaptureGroup, "true");
+  plan->setProperty(extract_text_processor, org::apache::nifi::minifi::processors::ExtractText::IncludeCaptureGroupZero, "false");
+  plan->setDynamicProperty(extract_text_processor, "RegexAttr", "([0-9]*)");
+
+  plan->addProcessor("LogAttribute", "outputLogAttribute", core::Relationship("success", "description"), true);
+
+  minifi::test::utils::putFileToDir(dir, TEST_FILE, "ab12");
+
+  test_controller.runSession(plan);
+
+  CHECK(LogTestController::getInstance().contains("key:RegexAttr.0 value:\n"));
+  CHECK(LogTestController::getInstance().contains("key:RegexAttr.1 value:\n"));
+  CHECK(LogTestController::getInstance().contains("key:RegexAttr.2 value:12"));
+  CHECK(LogTestController::getInstance().contains("key:RegexAttr.3 value:\n"));
+  CHECK_FALSE(LogTestController::getInstance().contains("key:RegexAttr.4 "));
+  LogTestController::getInstance().reset();
+}
