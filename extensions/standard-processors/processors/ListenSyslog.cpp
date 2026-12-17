@@ -13,7 +13,7 @@
 namespace org::apache::nifi::minifi::processors {
 
 const std::regex ListenSyslog::rfc5424_pattern_(
-    R"(^<(?:(\d|\d{2}|1[1-8]\d|19[01]))>)"                                                                    // priority
+    R"(^<(?:(\d|\d{2}|1[0-8]\d|19[01]))>)"                                                                    // priority
     R"((?:(\d{1,2}))\s)"                                                                                      // version
     R"((?:(\d{4}[-]\d{2}[-]\d{2}[T]\d{2}[:]\d{2}[:]\d{2}(?:\.\d{1,6})?(?:[+-]\d{2}[:]\d{2}|Z)?)|-)\s)"        // timestamp
     R"((?:([\S]{1,255}))\s)"                                                                                  // hostname
