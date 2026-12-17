@@ -559,7 +559,7 @@ inline std::optional<std::string> get_file_group(const std::filesystem::path& fi
   gr.gr_name = nullptr;
   struct group *result = nullptr;
   char localbuf[1024] = {};
-  if ((getgrgid_r(info.st_uid, &gr, localbuf, sizeof(localbuf), &result) != 0) || gr.gr_name == nullptr) {
+  if ((getgrgid_r(info.st_gid, &gr, localbuf, sizeof(localbuf), &result) != 0) || gr.gr_name == nullptr) {
     return std::nullopt;
   }
 
