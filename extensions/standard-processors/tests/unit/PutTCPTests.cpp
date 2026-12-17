@@ -307,6 +307,31 @@ TEST_CASE("Server closes in-use socket", "[PutTCP]") {
   CHECK(2 == test_fixture.getNumberOfActiveSessions());
 }
 
+TEST_CASE("PutTCP resends the whole multi-chunk flow file after the server closes the in-use socket", "[PutTCP]") {
+  PutTCPTestFixture test_fixture;
+  SECTION("No SSL") {
+    auto port = test_fixture.addTCPServer();
+    test_fixture.setPutTCPPort(port);
+  }
+  SECTION("SSL") {
+    test_fixture.addSSLContextToPutTCP("ca_A.crt", "alice_by_A.pem", "alice.key");
+    auto port = test_fixture.addSSLServer();
+    test_fixture.setPutTCPPort(port);
+  }
+
+  trigger_expect_success(test_fixture, first_message);
+  receive_success(test_fixture, first_message);
+
+  test_fixture.closeActiveConnections();
+
+  // large enough that a write is guaranteed to fail on the closed connection midway through
+  const std::string long_message(1024 * 1024, 'a');
+  trigger_expect_success(test_fixture, long_message);
+  receive_success(test_fixture, long_message);
+
+  CHECK(LogTestController::getInstance().matchesRegex("warning.*with reused connection, retrying"));
+}
+
 TEST_CASE("Connection per flow file", "[PutTCP]") {
   PutTCPTestFixture test_fixture;
   SECTION("No SSL") {
