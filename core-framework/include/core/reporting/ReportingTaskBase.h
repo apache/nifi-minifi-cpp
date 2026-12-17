@@ -49,6 +49,8 @@ class ReportingTaskBase : public ReportingTaskApi {
 
   void onUnSchedule() override {}
 
+  [[nodiscard]] bool supportsDynamicProperties() const override { return false; }
+
   void forEachLogger(const std::function<void(std::shared_ptr<logging::Logger>)>& callback) override {
     callback(logger_);
   }

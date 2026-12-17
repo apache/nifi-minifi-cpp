@@ -68,6 +68,7 @@ gsl::not_null<std::unique_ptr<sitetosite::SiteToSiteClient>> RemoteProcessGroupP
   config.setBatchSize(batch_size_);
   config.setBatchDuration(batch_duration_);
   config.setTimeout(timeout_);
+  config.setPortName(remote_port_name_);
 
   return sitetosite::createClient(config);
 }
@@ -255,7 +256,7 @@ std::optional<std::string> RemoteProcessGroupPort::getRestApiToken(const RPG& ni
   return token;
 }
 
-std::optional<std::pair<std::string, uint16_t>> RemoteProcessGroupPort::parseSiteToSiteDataFromControllerConfig(const RPG& nifi, const std::string& controller) const {
+std::optional<RemoteProcessGroupPort::RemoteSiteToSiteInfo> RemoteProcessGroupPort::parseSiteToSiteDataFromControllerConfig(const RPG& nifi, const std::string& controller) const {
   rapidjson::Document doc;
   rapidjson::ParseResult ok = doc.Parse(controller.c_str());
 
@@ -282,11 +283,26 @@ std::optional<std::pair<std::string, uint16_t>> RemoteProcessGroupPort::parseSit
     site_to_site_port = nifi.port;
   }
 
-  logger_->log_debug("process group remote site2site port {}, is secure {}", site_to_site_port, site_to_site_secure);
-  return std::make_pair(nifi.host, site_to_site_port);
+  // The remote instance lists its ports with their names, the same list NiFi's own remote process
+  // groups take their port names from: input ports are sent to, output ports are received from.
+  std::optional<std::string> port_name;
+  const auto ports_itr = controllerValue.FindMember(direction_ == sitetosite::TransferDirection::SEND ? "inputPorts" : "outputPorts");
+  if (ports_itr != end_itr && ports_itr->value.IsArray()) {
+    const auto port_id = protocol_uuid_.to_string();
+    for (const auto& port : ports_itr->value.GetArray()) {
+      if (port.IsObject() && port.HasMember("id") && port["id"].IsString() && port["id"].GetString() == port_id.view()
+          && port.HasMember("name") && port["name"].IsString()) {
+        port_name = std::string{port["name"].GetString(), port["name"].GetStringLength()};
+        break;
+      }
+    }
+  }
+
+  logger_->log_debug("process group remote site2site port {}, is secure {}, remote port name {}", site_to_site_port, site_to_site_secure, port_name.value_or("<unknown>"));
+  return RemoteSiteToSiteInfo{.host = nifi.host, .port = site_to_site_port, .port_name = std::move(port_name)};
 }
 
-std::optional<std::pair<std::string, uint16_t>> RemoteProcessGroupPort::tryRefreshSiteToSiteInstance(RPG nifi, const Configure& configuration) const {  // NOLINT(performance-unnecessary-value-param)
+std::optional<RemoteProcessGroupPort::RemoteSiteToSiteInfo> RemoteProcessGroupPort::tryRefreshSiteToSiteInstance(RPG nifi, const Configure& configuration) const {  // NOLINT(performance-unnecessary-value-param)
 #ifdef WIN32
   if ("localhost" == nifi.host) {
     nifi.host = org::apache::nifi::minifi::utils::net::getMyHostName();
@@ -335,7 +351,7 @@ std::optional<std::pair<std::string, uint16_t>> RemoteProcessGroupPort::tryRefre
   return parseSiteToSiteDataFromControllerConfig(nifi, controller);
 }
 
-std::optional<std::pair<std::string, uint16_t>> RemoteProcessGroupPort::refreshRemoteSiteToSiteInfo(const Configure& configuration) {
+std::optional<RemoteProcessGroupPort::RemoteSiteToSiteInfo> RemoteProcessGroupPort::refreshRemoteSiteToSiteInfo(const Configure& configuration) {
   if (nifi_instances_.empty()) {
     return std::nullopt;
   }
@@ -357,9 +373,10 @@ void RemoteProcessGroupPort::refreshPeerList(const Configure& configuration) {
   }
 
   peers_.clear();
+  remote_port_name_ = connection->port_name;
 
   std::unique_ptr<sitetosite::SiteToSiteClient> protocol;
-  sitetosite::SiteToSiteClientConfiguration config(protocol_uuid_, connection->first, connection->second, local_network_interface_, client_type_);
+  sitetosite::SiteToSiteClientConfiguration config(protocol_uuid_, connection->host, connection->port, local_network_interface_, client_type_);
   protocol = initializeProtocol(config);
 
   if (protocol) {

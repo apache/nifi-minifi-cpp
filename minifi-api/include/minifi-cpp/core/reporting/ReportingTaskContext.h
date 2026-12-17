@@ -14,6 +14,7 @@
 #include "minifi-cpp/core/PropertyDefinition.h"
 #include "minifi-cpp/core/StateManager.h"
 #include "minifi-cpp/core/controller/ControllerServiceHandle.h"
+#include "minifi-cpp/core/reporting/FlowTopology.h"
 #include "minifi-cpp/provenance/ProvenanceRepository.h"
 #include "minifi-cpp/utils/Id.h"
 #include "minifi-cpp/utils/gsl.h"
@@ -48,10 +49,22 @@ class ReportingTaskContext {
   virtual std::shared_ptr<provenance::ProvenanceRepository> getProvenanceRepository() = 0;
 
   [[nodiscard]]
+  virtual std::expected<std::string, std::error_code> getRawDynamicProperty(std::string_view name) const = 0;
+
+  [[nodiscard]]
+  virtual std::vector<std::string> getDynamicPropertyKeys() const = 0;
+
+  [[nodiscard]]
   virtual StateManager* getStateManager() = 0;
 
   [[nodiscard]]
   virtual uint8_t getMaxConcurrentTasks() const = 0;
+
+  // Returns a snapshot of the current flow structure. The snapshot is a value type
+  // owned by the caller; the reporting task may hold on to it across trigger calls
+  // but must ask for a fresh one to see flow changes.
+  [[nodiscard]]
+  virtual FlowTopology getFlowTopology() const = 0;
 
   virtual void yield() = 0;
 

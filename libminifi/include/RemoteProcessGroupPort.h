@@ -159,7 +159,14 @@ class RemoteProcessGroupPort : public core::ProcessorImpl {
   bool useProtocol(const Configure& configuration, const std::function<bool(sitetosite::SiteToSiteClient& client)>& callback);
 
  protected:
-  std::optional<std::pair<std::string, uint16_t>> refreshRemoteSiteToSiteInfo(const Configure& configuration);
+  struct RemoteSiteToSiteInfo {
+    std::string host;
+    uint16_t port;
+    // The name the remote instance gives the port this RPG port transfers to/from.
+    std::optional<std::string> port_name;
+  };
+
+  std::optional<RemoteSiteToSiteInfo> refreshRemoteSiteToSiteInfo(const Configure& configuration);
   void refreshPeerList(const Configure& configuration);
   std::unique_ptr<sitetosite::SiteToSiteClient> getNextProtocol(const Configure& configuration);
   void returnProtocol(std::unique_ptr<sitetosite::SiteToSiteClient> protocol);
@@ -183,12 +190,13 @@ class RemoteProcessGroupPort : public core::ProcessorImpl {
   std::optional<uint64_t> batch_size_;
   std::optional<std::chrono::milliseconds> batch_duration_;
   uint64_t max_concurrent_tasks_{1};
+  std::optional<std::string> remote_port_name_;
 
  private:
   gsl::not_null<std::unique_ptr<sitetosite::SiteToSiteClient>> initializeProtocol(sitetosite::SiteToSiteClientConfiguration& config) const;
   [[nodiscard]] std::optional<std::string> getRestApiToken(const RPG& nifi, const Configure& configuration) const;
-  std::optional<std::pair<std::string, uint16_t>> parseSiteToSiteDataFromControllerConfig(const RPG& nifi, const std::string& controller) const;
-  std::optional<std::pair<std::string, uint16_t>> tryRefreshSiteToSiteInstance(RPG nifi, const Configure& configuration) const;
+  std::optional<RemoteSiteToSiteInfo> parseSiteToSiteDataFromControllerConfig(const RPG& nifi, const std::string& controller) const;
+  std::optional<RemoteSiteToSiteInfo> tryRefreshSiteToSiteInstance(RPG nifi, const Configure& configuration) const;
 
   static const char* RPG_SSL_CONTEXT_SERVICE_NAME;
 };

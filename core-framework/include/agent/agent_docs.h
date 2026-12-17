@@ -95,7 +95,8 @@ void ClassDescriptionRegistry::createClassDescription(const BundleCoordinate& bu
         .short_name_ = std::move(class_name),
         .full_name_ = detail::classNameWithDots<Class>(),
         .description_ = Class::Description,
-        .class_properties_ = detail::toVector(Class::Properties)
+        .class_properties_ = detail::toVector(Class::Properties),
+        .supports_dynamic_properties_ = Class::SupportsDynamicProperties
     }, Type);
   } else if constexpr (Type == ResourceType::DescriptionOnly) {
     components.addClassDescription(ClassDescription{

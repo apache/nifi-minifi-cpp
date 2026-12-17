@@ -106,6 +106,10 @@ class SiteToSiteClient {
     port_id_ = id;
   }
 
+  void setPortName(std::optional<std::string> port_name) {
+    port_name_ = std::move(port_name);
+  }
+
   void setIdleTimeout(std::chrono::milliseconds timeout) {
      idle_timeout_ = timeout;
   }
@@ -170,6 +174,7 @@ class SiteToSiteClient {
 
   PeerState peer_state_{PeerState::IDLE};
   utils::Identifier port_id_;
+  std::optional<std::string> port_name_;
   std::chrono::milliseconds idle_timeout_{15s};
   gsl::not_null<std::unique_ptr<SiteToSitePeer>> peer_;
   std::map<utils::Identifier, std::shared_ptr<Transaction>> known_transactions_;

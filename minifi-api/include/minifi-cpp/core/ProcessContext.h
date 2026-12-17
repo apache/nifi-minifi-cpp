@@ -16,6 +16,7 @@
 #include "minifi-cpp/core/StateStorage.h"
 #include "minifi-cpp/core/VariableRegistry.h"
 #include "minifi-cpp/core/controller/ControllerServiceHandle.h"
+#include "minifi-cpp/core/reporting/FlowTopology.h"
 #include "minifi-cpp/provenance/ProvenanceRepository.h"
 
 namespace org::apache::nifi::minifi::core {
@@ -87,6 +88,8 @@ class ProcessContext : public virtual core::VariableRegistry, public virtual uti
   virtual StateManager* getStateManager() = 0;
   virtual void setSessionStateManager(std::unique_ptr<StateManager> state_manager) = 0;
   virtual gsl::not_null<Configure*> getConfiguration() const = 0;
+  // Snapshot of the current flow structure, used by reporting tasks. Empty when the context is not wired to a flow.
+  virtual reporting::FlowTopology getFlowTopology() const = 0;
   virtual void setTriggerWhenEmpty(bool trigger_when_empty) = 0;
 };
 
