@@ -181,7 +181,7 @@ TEST_CASE_METHOD(C2AgentConnectionTimeoutTestFixture, "Invalid persisted C2 disc
   const auto before_start = std::chrono::steady_clock::now();
   startAgent();
 
-  REQUIRE(LogTestController::getInstance().contains("Invalid unix timestamp 'yesterday'", 1s));
+  REQUIRE(LogTestController::getInstance().contains("Invalid timestamp 'yesterday'", 1s));
   const auto persisted = c2::C2DisconnectedSinceFile{}.read();
   REQUIRE(persisted);
   CHECK(std::chrono::abs(*persisted - before_start) <= 2s);

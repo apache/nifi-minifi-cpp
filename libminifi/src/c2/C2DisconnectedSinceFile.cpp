@@ -38,24 +38,22 @@ std::optional<std::chrono::steady_clock::time_point> C2DisconnectedSinceFile::re
     return std::nullopt;
   }
   const auto content = utils::file::get_content(path_);
-  const auto unix_timestamp = utils::string::parseNumber<int64_t>(utils::string::trim(std::string_view{content}));
-  const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()).time_since_epoch().count();
-  if (!unix_timestamp || *unix_timestamp < 0 || *unix_timestamp > now) {
-    logger_->log_warn("Invalid unix timestamp '{}' in {}, ignoring it", content, path_);
+  const auto disconnected_since = utils::timeutils::parseRfc3339(std::string{utils::string::trim(std::string_view{content})});
+  if (!disconnected_since || *disconnected_since > std::chrono::system_clock::now()) {
+    logger_->log_warn("Invalid timestamp '{}' in {}, ignoring it", content, path_);
     return std::nullopt;
   }
-  const std::chrono::system_clock::time_point disconnected_since{std::chrono::seconds{*unix_timestamp}};
-  logger_->log_info("C2 agent has been disconnected since {}", utils::timeutils::getTimeStr(disconnected_since));
-  return toSteadyTime(disconnected_since);
+  logger_->log_info("C2 agent has been disconnected since {}", utils::timeutils::getTimeStr(*disconnected_since));
+  return toSteadyTime(*disconnected_since);
 }
 
 void C2DisconnectedSinceFile::write(std::chrono::steady_clock::time_point disconnected_since) const {
-  const auto unix_timestamp = std::chrono::floor<std::chrono::seconds>(toSystemTime(disconnected_since).time_since_epoch()).count();
+  const auto timestamp = utils::timeutils::getDateTimeStr(std::chrono::floor<std::chrono::seconds>(toSystemTime(disconnected_since)));
   auto tmp_path = path_;
   tmp_path += ".tmp";
   {
     std::ofstream file{tmp_path, std::ios::trunc};
-    file << unix_timestamp;
+    file << timestamp;
     file.close();
     if (!file) {
       logger_->log_error("Failed to write C2 disconnection time to {}", tmp_path);
