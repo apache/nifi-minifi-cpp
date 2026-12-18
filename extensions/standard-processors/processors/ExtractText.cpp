@@ -106,7 +106,14 @@ io::IoResult ExtractText::ReadCallback::operator()(const std::shared_ptr<io::Inp
           if (!repeating_capture) {
             break;
           }
+          const bool empty_match = matches.length(0) == 0;
           workStr = matches.suffix();
+          if (empty_match) {
+            if (workStr.empty()) {
+              break;
+            }
+            workStr.erase(0, 1);
+          }
         }
       } catch (const Exception &e) {
         logger_->log_error("{} error encountered when trying to construct regular expression from property (key: {}) value: {}",
