@@ -303,11 +303,10 @@ gsl::owner<CoreComponent*> ClassLoaderImpl::instantiateRaw(const std::string &cl
   }
   auto factory_entry = loaded_factories_.find(class_name);
   if (factory_entry != loaded_factories_.end()) {
-    auto obj = factory_entry->second->createRaw(name);
-    if (filter(obj)) {
-      return obj;
+    std::unique_ptr<CoreComponent> obj{factory_entry->second->createRaw(name)};
+    if (filter(obj.get())) {
+      return obj.release();
     }
-    delete obj;  // NOLINT(cppcoreguidelines-owning-memory)
   }
   return nullptr;
 }
