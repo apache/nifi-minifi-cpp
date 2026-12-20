@@ -29,6 +29,7 @@
 #include <mutex>
 #include <vector>
 
+#include "AgentController.h"
 #include "AgentDocs.h"
 #include "DiskSpaceWatchdog.h"
 #include "Defaults.h"
@@ -61,53 +62,14 @@ namespace minifi = org::apache::nifi::minifi;
 namespace core = minifi::core;
 namespace utils = minifi::utils;
 
-static std::atomic_flag flow_controller_running;
+static minifi::AgentController agent_controller;
 static std::atomic_flag process_running;
-
-enum class LifecycleState : int32_t {
-  RUNNING,
-  RESTART_REQUESTED,
-  SHUTDOWN_REQUESTED
-};
-
-struct LifecycleRequest {
-  LifecycleState state = LifecycleState::RUNNING;
-  int32_t exit_code = 0;
-};
-
-// Ensure that LifecycleRequest can be safely used with atomic operations in signal handlers
-// Extending LifecycleRequest in the future may break the lock-free guarantee
-static_assert(std::atomic<LifecycleRequest>::is_always_lock_free,
-    "lifecycle_request is modified from signal handlers (see sigHandler), where only lock-free atomic operations are safe. "
-    "A non-lock-free std::atomic falls back to hidden mutex or a lock, which can deadlock if a signal interrupts a thread holding it.");
-static std::atomic<LifecycleRequest> lifecycle_request;
-
-bool requestLifecycleChange(minifi::ShutdownType shutdown_type, int32_t exit_code) {
-  auto current_request = lifecycle_request.load();
-  while (true) {
-    if (current_request.state == LifecycleState::SHUTDOWN_REQUESTED) {
-      return false;
-    }
-    if (shutdown_type == minifi::ShutdownType::RESTART && current_request.state == LifecycleState::RESTART_REQUESTED) {
-      return false;
-    }
-    const auto desired = shutdown_type == minifi::ShutdownType::SHUTDOWN
-        ? LifecycleRequest{.state = LifecycleState::SHUTDOWN_REQUESTED, .exit_code = exit_code}
-        : LifecycleRequest{.state = LifecycleState::RESTART_REQUESTED, .exit_code = 0};
-    if (lifecycle_request.compare_exchange_weak(current_request, desired)) {
-      break;
-    }
-  }
-  flow_controller_running.clear();
-  flow_controller_running.notify_all();
-  return true;
-}
 
 #ifdef WIN32
 BOOL WINAPI consoleSignalHandler(DWORD signal) {
   if (!process_running.test()) { exit(0); return TRUE; }
   if (signal == CTRL_C_EVENT || signal == CTRL_BREAK_EVENT) {
-    requestLifecycleChange(minifi::ShutdownType::SHUTDOWN, 0);
+    agent_controller.requestShutdown();
     process_running.wait(true);
     return TRUE;
   }
@@ -115,13 +77,13 @@ BOOL WINAPI consoleSignalHandler(DWORD signal) {
 }
 
 void SignalExitProcess() {
-  requestLifecycleChange(minifi::ShutdownType::SHUTDOWN, 0);
+  agent_controller.requestShutdown();
 }
 #endif
 
 void sigHandler(int signal) {
   if (signal == SIGINT || signal == SIGTERM) {
-    requestLifecycleChange(minifi::ShutdownType::SHUTDOWN, 0);
+    agent_controller.requestShutdown();
   }
 }
 
@@ -186,8 +148,6 @@ void overridePropertiesFromCommandLine(const argparse::ArgumentParser& parser, c
 }
 
 int main(int argc, char **argv) {
-  flow_controller_running.test_and_set();
-
   argparse::ArgumentParser argument_parser("Apache MiNiFi C++", minifi::AgentBuild::VERSION);
   argument_parser.add_argument("-p", "--property")
     .append()
@@ -302,13 +262,12 @@ int main(int argc, char **argv) {
 
   process_running.test_and_set();
 
-  const auto request_shutdown = [&] (minifi::ShutdownType shutdown_type, std::optional<int32_t> shutdown_exit_code) {
-    if (!requestLifecycleChange(shutdown_type, shutdown_exit_code.value_or(0))) {
-      return;
-    }
-    if (shutdown_type == minifi::ShutdownType::SHUTDOWN) {
-      logger->log_info("Initiating shutdown...");
-    } else {
+  const auto on_lifecycle_request = [&logger] (minifi::ShutdownType type, std::optional<int32_t> exit_code) {
+    if (type == minifi::ShutdownType::SHUTDOWN) {
+      if (agent_controller.requestShutdown(exit_code)) {
+        logger->log_info("Initiating shutdown...");
+      }
+    } else if (agent_controller.requestRestart()) {
       logger->log_info("Initiating restart...");
     }
   };
@@ -420,7 +379,7 @@ int main(int argc, char **argv) {
     auto metrics_publisher_store = std::make_unique<minifi::state::MetricsPublisherStore>(configure, repo_metric_sources, flow_configuration, asset_manager.get(), bulletin_store.get());
     const auto controller = std::make_unique<minifi::FlowController>(
         prov_repo, flow_repo, configure, std::move(flow_configuration), content_repo,
-        std::move(metrics_publisher_store), filesystem, request_shutdown, asset_manager.get(), bulletin_store.get());
+        std::move(metrics_publisher_store), filesystem, on_lifecycle_request, asset_manager.get(), bulletin_store.get());
 
     const bool disk_space_watchdog_enable = configure->get(minifi::Configure::minifi_disk_space_watchdog_enable)
         | utils::andThen(utils::string::toBool)
@@ -496,7 +455,7 @@ int main(int argc, char **argv) {
 
     logger->log_info("MiNiFi started");
 
-    flow_controller_running.wait(true);
+    agent_controller.waitForStop();
 
     disk_space_watchdog = nullptr;
 
@@ -507,9 +466,7 @@ int main(int argc, char **argv) {
     flow_repo = nullptr;
     prov_repo = nullptr;
   } while ([&] {
-    flow_controller_running.test_and_set();
-    auto expected = LifecycleRequest{.state = LifecycleState::RESTART_REQUESTED, .exit_code = 0};
-    if (!lifecycle_request.compare_exchange_strong(expected, LifecycleRequest{})) {
+    if (!agent_controller.consumeRestart()) {
       return false;
     }
     logger->log_info("Restarting MiNiFi");
@@ -519,5 +476,5 @@ int main(int argc, char **argv) {
   process_running.clear();
   process_running.notify_all();
   logger->log_info("MiNiFi exit");
-  return lifecycle_request.load().exit_code;
+  return agent_controller.exitCode();
 }
