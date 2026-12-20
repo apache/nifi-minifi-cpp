@@ -535,6 +535,12 @@ bool minifi_process_session_get_flow_file_attribute(minifi_process_session* sess
   return true;
 }
 
+size_t minifi_process_session_get_flow_file_attribute_count(minifi_process_session* session, minifi_flow_file* flowfile) {
+  gsl_Assert(session);
+  gsl_Assert(flowfile);
+  return toRawFlowFile(flowfile)->getAttributesPtr()->size();
+}
+
 void minifi_process_session_get_flow_file_attributes(minifi_process_session* session, minifi_flow_file* flowfile,
                                  void(*cb)(void* user_ctx, minifi_string_view attribute_name, minifi_string_view attribute_value), void* user_ctx) {
   gsl_Assert(session);
