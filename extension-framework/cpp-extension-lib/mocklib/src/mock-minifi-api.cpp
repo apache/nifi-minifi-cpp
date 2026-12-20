@@ -96,6 +96,10 @@ bool minifi_process_session_get_flow_file_attribute(minifi_process_session*, min
   throw std::runtime_error("Not implemented");
 }
 
+size_t minifi_process_session_get_flow_file_attribute_count(minifi_process_session*, minifi_flow_file*) {
+  throw std::runtime_error("Not implemented");
+}
+
 void minifi_process_session_get_flow_file_attributes(minifi_process_session*, minifi_flow_file*,
     void (*)(void* user_ctx, minifi_string_view attribute_name, minifi_string_view attribute_value), void*) {
   throw std::runtime_error("Not implemented");

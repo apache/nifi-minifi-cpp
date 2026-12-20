@@ -21,6 +21,7 @@ EXPORTS
     minifi_process_session_create
     minifi_process_session_get
     minifi_process_session_get_flow_file_attribute
+    minifi_process_session_get_flow_file_attribute_count
     minifi_process_session_get_flow_file_attributes
     minifi_process_session_get_flow_file_id
     minifi_process_session_get_flow_file_size

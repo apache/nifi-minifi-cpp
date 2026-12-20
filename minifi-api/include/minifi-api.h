@@ -253,6 +253,10 @@ enum minifi_status minifi_process_session_set_flow_file_attribute(struct minifi_
     struct minifi_string_view attribute_name, const struct minifi_string_view* attribute_value);
 bool minifi_process_session_get_flow_file_attribute(struct minifi_process_session* session, struct minifi_flow_file* flowfile,
     struct minifi_string_view attribute_name, void (*cb)(void* user_ctx, struct minifi_string_view attribute_value), void* user_ctx);
+/// Returns the current number of attributes without copying them. To size a buffer for
+/// minifi_process_session_get_flow_file_attributes, keep the FlowFile unchanged between calls.
+/// As with other attribute operations, the caller must prevent concurrent mutation.
+size_t minifi_process_session_get_flow_file_attribute_count(struct minifi_process_session* session, struct minifi_flow_file* flowfile);
 void minifi_process_session_get_flow_file_attributes(struct minifi_process_session* session, struct minifi_flow_file* flowfile,
     void (*cb)(void* user_ctx, struct minifi_string_view attribute_name, struct minifi_string_view attribute_value), void* user_ctx);
 uint64_t minifi_process_session_get_flow_file_size(struct minifi_process_session* session, struct minifi_flow_file* flowfile);

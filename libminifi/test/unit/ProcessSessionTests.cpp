@@ -126,6 +126,36 @@ TEST_CASE("Test ProcessSession::write's possible outcomes") {
   ContentRepositoryDependentTests::testCancelWrite(std::make_shared<core::repository::FileSystemRepository>());
 }
 
+TEST_CASE("Stable C API attribute count matches enumeration after FlowFile changes", "[minifi-api][flowfileattributes]") {
+  Fixture fixture;
+  auto* session = minifi::utils::toC(&fixture.processSession());
+  auto* handle = minifi_process_session_create(session, nullptr);
+  REQUIRE(handle != nullptr);
+
+  const auto check_count = [&](size_t expected) {
+    size_t enumerated = 0;
+    minifi_process_session_get_flow_file_attributes(session, handle, [](void* ctx, minifi_string_view, minifi_string_view) {
+      ++*static_cast<size_t*>(ctx);
+    }, &enumerated);
+    CHECK(enumerated == expected);
+    CHECK(minifi_process_session_get_flow_file_attribute_count(session, handle) == expected);
+  };
+  const auto initial_count = minifi_process_session_get_flow_file_attribute_count(session, handle);
+  check_count(initial_count);
+  const minifi_string_view key{"test.key", 8};
+  const minifi_string_view value{"value", 5};
+  const minifi_string_view empty{"", 0};
+  REQUIRE(minifi_process_session_set_flow_file_attribute(session, handle, key, &value) == MINIFI_STATUS_SUCCESS);
+  check_count(initial_count + 1);
+  REQUIRE(minifi_process_session_set_flow_file_attribute(session, handle, key, &empty) == MINIFI_STATUS_SUCCESS);
+  check_count(initial_count + 1);
+  REQUIRE(minifi_process_session_set_flow_file_attribute(session, handle, key, nullptr) == MINIFI_STATUS_SUCCESS);
+  check_count(initial_count);
+
+  REQUIRE(minifi_process_session_remove(session, handle) == MINIFI_STATUS_SUCCESS);
+  fixture.processSession().commit();
+}
+
 TEST_CASE("Stable C API does not leak the flow file handle", "[minifi-api][flowfilehandle]") {
   Fixture fixture;
   auto& process_session = fixture.processSession();
