@@ -5,6 +5,7 @@
 #include <string>
 #include <filesystem>
 #include <chrono>
+#include <future>
 
 #include "unit/TestBase.h"
 #include "unit/SingleProcessorTestController.h"
@@ -300,4 +301,33 @@ TEST_CASE("GetFile can use expression language in Directory property") {
   CHECK(flow_file->getAttribute(minifi::core::SpecialFlowAttribute::PATH) == (std::filesystem::path(".") / "").string());
   CHECK(flow_file->getAttribute(minifi::core::SpecialFlowAttribute::ABSOLUTE_PATH) == (dir / "").string());
   CHECK(flow_file->getAttribute(minifi::core::SpecialFlowAttribute::FILENAME) == "testfile.txt");
+}
+
+TEST_CASE("GetFile metrics report a consistent file count and byte total during updates", "[GetFile]") {
+  minifi::processors::GetFileMetrics metrics;
+  constexpr size_t file_count = 10000;
+  constexpr uint64_t file_size = 17;
+  auto writer = std::async(std::launch::async, [&] {
+    for (size_t i = 0; i < file_count; ++i) {
+      metrics.recordAcceptedFile(file_size);
+    }
+  });
+
+  for (size_t i = 0; i < 100; ++i) {
+    const auto published = metrics.calculateMetrics();
+    REQUIRE(published.size() == 2);
+    REQUIRE(published[1].value == published[0].value * file_size);
+
+    const auto serialized = metrics.serialize();
+    REQUIRE(serialized.size() == 2);
+    REQUIRE(std::stoull(serialized[1].value.to_string()) == std::stoull(serialized[0].value.to_string()) * file_size);
+  }
+
+  writer.get();
+  metrics.recordAcceptedFile(0);
+  const auto final_metrics = metrics.calculateMetrics();
+  CHECK(final_metrics[0].name == "accepted_files");
+  CHECK(final_metrics[0].value == file_count + 1);
+  CHECK(final_metrics[1].name == "input_bytes");
+  CHECK(final_metrics[1].value == file_count * file_size);
 }
