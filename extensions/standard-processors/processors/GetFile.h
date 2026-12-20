@@ -4,6 +4,7 @@
 #pragma once
 
 #include <memory>
+#include <mutex>
 #include <queue>
 #include <string>
 #include <vector>
@@ -40,27 +41,36 @@ struct GetFileRequest {
 
 class GetFileMetrics : public core::ProcessorMetricsExtension {
  public:
+  void recordAcceptedFile(uint64_t file_size) {
+    std::lock_guard lock(mutex_);
+    ++counters_.accepted_files;
+    counters_.input_bytes += file_size;
+  }
+
   std::vector<state::response::SerializedResponseNode> serialize() override {
-    std::vector<state::response::SerializedResponseNode> resp;
-
-    state::response::SerializedResponseNode accepted_files_node{"AcceptedFiles", accepted_files.load()};
-    resp.push_back(accepted_files_node);
-
-    state::response::SerializedResponseNode input_bytes_node{"InputBytes", input_bytes.load()};
-    resp.push_back(input_bytes_node);
-
-    return resp;
+    const auto counters = snapshot();
+    return {{"AcceptedFiles", counters.accepted_files}, {"InputBytes", counters.input_bytes}};
   }
 
   std::vector<state::PublishedMetric> calculateMetrics() override {
-    std::vector<state::PublishedMetric> metrics;
-    metrics.push_back({"accepted_files", static_cast<double>(accepted_files.load()), {}});
-    metrics.push_back({"input_bytes", static_cast<double>(input_bytes.load()), {}});
-    return metrics;
+    const auto counters = snapshot();
+    return {{"accepted_files", static_cast<double>(counters.accepted_files), {}},
+            {"input_bytes", static_cast<double>(counters.input_bytes), {}}};
   }
 
-  std::atomic<uint32_t> accepted_files{0};
-  std::atomic<uint64_t> input_bytes{0};
+ private:
+  struct Counters {
+    uint32_t accepted_files = 0;
+    uint64_t input_bytes = 0;
+  };
+
+  Counters snapshot() const {
+    std::lock_guard lock(mutex_);
+    return counters_;
+  }
+
+  mutable std::mutex mutex_;
+  Counters counters_;
 };
 
 class GetFile : public core::ProcessorImpl {

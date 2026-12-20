@@ -166,8 +166,7 @@ bool GetFile::fileMatchesRequestCriteria(const std::filesystem::path& full_name,
 
   auto* const getfile_metrics = dynamic_cast<GetFileMetrics*>(metrics_extension_.get());
   gsl_Assert(getfile_metrics);
-  getfile_metrics->input_bytes += file_size;
-  ++getfile_metrics->accepted_files;
+  getfile_metrics->recordAcceptedFile(file_size);
   return true;
 }
 
