@@ -19,6 +19,32 @@ TEST_CASE("PythonScriptEngine errors during eval", "[pythonscriptengineeval]") {
   REQUIRE_THROWS_MATCHES(engine.eval(" print('foo')"), PythonScriptException, ExceptionSubStringMatcher<PythonScriptException>({"IndentationError: unexpected indent (<string>, line 2)"}));
 }
 
+TEST_CASE("Python processor discovery distinguishes abstract bases from broken constructors", "[pythonscriptengineeval]") {
+  PythonScriptEngine engine;
+  engine.eval(R"(
+from abc import ABC, abstractmethod
+
+log = REL_SUCCESS = REL_FAILURE = REL_ORIGINAL = None
+
+class BaseProcessor(ABC):
+    @abstractmethod
+    def transform(self):
+        pass
+
+class ConcreteProcessor(BaseProcessor):
+    def transform(self):
+        pass
+
+class BrokenProcessor(ConcreteProcessor):
+    def __init__(self):
+        raise TypeError("broken constructor")
+)");
+
+  REQUIRE_THROWS_MATCHES(engine.initializeProcessorObject("BaseProcessor"), PythonScriptWarning, ExceptionSubStringMatcher<PythonScriptWarning>({"'BaseProcessor' is abstract"}));
+  REQUIRE_NOTHROW(engine.initializeProcessorObject("ConcreteProcessor"));
+  REQUIRE_THROWS_MATCHES(engine.initializeProcessorObject("BrokenProcessor"), PythonScriptException, ExceptionSubStringMatcher<PythonScriptException>({"broken constructor"}));
+}
+
 TEST_CASE("GilScopedAcquire should lock threads properly", "[pythonscriptengineeval]") {
   python::PythonScriptEngine engine;
 

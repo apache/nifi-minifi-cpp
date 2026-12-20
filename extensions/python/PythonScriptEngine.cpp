@@ -132,6 +132,11 @@ void PythonScriptEngine::evaluateModuleImports() {
 void PythonScriptEngine::initializeProcessorObject(const std::string& python_class_name) {
   GlobalInterpreterLock gil;
   if (auto python_class = bindings_[python_class_name]) {
+    // Processor discovery also visits modules that only define a shared abstract base.
+    if (PyType_Check(python_class->get()) && PyType_HasFeature(reinterpret_cast<PyTypeObject*>(python_class->get()), Py_TPFLAGS_IS_ABSTRACT)) {
+      throw PythonScriptWarning("Python class '" + python_class_name + "' is abstract");
+    }
+
     auto num_args = [&]() -> size_t {
       auto class_init = OwnedObject(PyObject_GetAttrString(python_class->get(), "__init__"));
       if (!class_init.get()) {
