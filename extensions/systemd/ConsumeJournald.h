@@ -123,9 +123,14 @@ class ConsumeJournald final : public core::ProcessorImpl {
     std::chrono::system_clock::time_point timestamp;
   };
 
+  struct journal_batch {
+    std::string cursor;
+    std::vector<journal_message> messages;
+  };
+
   static std::optional<std::span<const char>> enumerateJournalEntry(libwrapper::Journal&);
   static std::optional<journal_field> getNextField(libwrapper::Journal&);
-  std::future<std::pair<std::string, std::vector<journal_message>>> getCursorAndMessageBatch();
+  std::future<std::optional<journal_batch>> getCursorAndMessageBatch();
   std::string formatSyslogMessage(const journal_message&) const;
   std::string getCursor() const;
 
