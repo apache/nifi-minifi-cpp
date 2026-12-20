@@ -83,14 +83,13 @@ void ConsumeJournald::onTrigger(core::ProcessContext& context, core::ProcessSess
   auto state_manager = context.getStateManager();
   gsl_Expects(state_manager);
   if (!running_.load(std::memory_order_acquire)) return;
-  auto cursor_and_messages = getCursorAndMessageBatch().get();
-  auto messages = std::move(cursor_and_messages.second);
-  if (messages.empty()) {
+  auto batch = getCursorAndMessageBatch().get();
+  if (!batch) {
     context.yield();
     return;
   }
 
-  for (auto& msg: messages) {
+  for (auto& msg : batch->messages) {
     const auto flow_file = session.create();
     const auto syslog_message = formatSyslogMessage(msg);
     if (payload_format_ == systemd::PayloadFormat::Syslog) session.writeBuffer(flow_file, std::span(syslog_message));
@@ -104,7 +103,7 @@ void ConsumeJournald::onTrigger(core::ProcessContext& context, core::ProcessSess
     if (include_timestamp_) flow_file->setAttribute("timestamp", date::format(timestamp_format_, chr::floor<chr::microseconds>(msg.timestamp)));
     session.transfer(flow_file, Success);
   }
-  state_manager->set({{"cursor", std::move(cursor_and_messages.first)}});
+  state_manager->set({{CURSOR_KEY, std::move(batch->cursor)}});
 }
 
 std::optional<std::span<const char>> ConsumeJournald::enumerateJournalEntry(libwrapper::Journal& journal) {
@@ -131,12 +130,18 @@ std::optional<ConsumeJournald::journal_field> ConsumeJournald::getNextField(libw
   });
 }
 
-std::future<std::pair<std::string, std::vector<ConsumeJournald::journal_message>>> ConsumeJournald::getCursorAndMessageBatch() {
+std::future<std::optional<ConsumeJournald::journal_batch>> ConsumeJournald::getCursorAndMessageBatch() {
   gsl_Expects(worker_);
-  return worker_->enqueue([this] {
+  return worker_->enqueue([this]() -> std::optional<journal_batch> {
     std::vector<journal_message> messages;
     messages.reserve(batch_size_);
-    for (size_t i = 0; i < batch_size_ && journal_->next() > 0; ++i) {
+    for (size_t i = 0; i < batch_size_; ++i) {
+      const int result = journal_->next();
+      if (result < 0 && messages.empty()) {
+        throw SystemErrorException{"sd_journal_next", std::generic_category().default_error_condition(-result)};
+      }
+      if (result <= 0) break;  // Deliver any entries already read.
+
       journal_message message;
       std::optional<journal_field> field;
       while ((field = getNextField(*journal_)).has_value()) {
@@ -152,7 +157,9 @@ std::future<std::pair<std::string, std::vector<ConsumeJournald::journal_message>
       messages.push_back(std::move(message));
     }
 
-    return std::make_pair(getCursor(), messages);
+    // After seeking to the tail there is no current entry until next() succeeds.
+    if (messages.empty()) return std::nullopt;
+    return journal_batch{getCursor(), std::move(messages)};
   });
 }
 

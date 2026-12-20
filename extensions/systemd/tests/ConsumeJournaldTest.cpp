@@ -50,6 +50,7 @@ struct TestJournal final : libwrapper::Journal {
 
   int seekHead() noexcept override {
     cursor = 0;
+    positioned = false;
     consumed = -1;
     field_id = 0;
     return 0;
@@ -57,7 +58,8 @@ struct TestJournal final : libwrapper::Journal {
 
   int seekTail() noexcept override {
     cursor = journal->size();
-    consumed = gsl::narrow<ssize_t>(journal->size() - 1);
+    positioned = false;
+    consumed = gsl::narrow<ssize_t>(journal->size()) - 1;
     field_id = 0;
     return 0;
   }
@@ -65,6 +67,7 @@ struct TestJournal final : libwrapper::Journal {
   int seekCursor(const char* const cur) noexcept override {
     try {
       cursor = gsl::narrow<size_t>(std::stoll(cur) + 1);
+      positioned = false;
       consumed = gsl::narrow<ssize_t>(cursor - 1);
     } catch (const std::invalid_argument&) {
       return -EINVAL;
@@ -76,6 +79,7 @@ struct TestJournal final : libwrapper::Journal {
   }
 
   int getCursor(gsl::owner<char*>* const cursor_out) noexcept override {
+    if (!positioned) return -EADDRNOTAVAIL;
     *cursor_out = gsl::owner<char*>(strdup(std::to_string(consumed).c_str()));  // NOLINT(readability-redundant-casting)
     return *cursor_out ? 0 : -ENOMEM;
   }
@@ -84,6 +88,7 @@ struct TestJournal final : libwrapper::Journal {
     cursor = gsl::narrow<size_t>(consumed + 1);
     field_id = 0;
     if (cursor >= journal->size()) return 0;
+    positioned = true;
     return 1;
   }
 
@@ -108,6 +113,7 @@ struct TestJournal final : libwrapper::Journal {
     return 0;
   }
 
+  bool positioned = false;
   size_t cursor = 0;
   ssize_t consumed = -1;
   size_t field_id = 0;
@@ -150,6 +156,18 @@ TEST_CASE("ConsumeJournald", "[consumejournald]") {
     return plan->getProcessContextForProcessor(consume_journald)->createStateManager()->get()->at("cursor");
   };
 
+  SECTION("An empty journal has no cursor until an entry arrives") {
+    libwrapper_observer->journal.clear();
+    REQUIRE(consume_journald->setProperty(ConsumeJournald::ProcessOldMessages.name, "false"));
+    plan->runNextProcessor();
+    REQUIRE(consume_journald->isYield());
+    REQUIRE_FALSE(plan->getProcessContextForProcessor(consume_journald)->createStateManager()->get().has_value());
+
+    libwrapper_observer->journal.emplace_back("systemd", "First message", 1);
+    plan->runCurrentProcessor();
+    REQUIRE("0" == get_cursor_position());
+    REQUIRE(1 == plan->getNumFlowFileProducedByCurrentProcessor());
+  }
   SECTION("defaults") {
     // first run: seeks to the end, no flow files are created. Yields. Can't check cursor position, because it's only set during message consumption.
     plan->runNextProcessor();
