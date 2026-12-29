@@ -4,6 +4,7 @@
 
 #include "TestUtils.h"
 
+#include <ranges>
 #include <type_traits>
 
 #ifdef WIN32
@@ -267,16 +268,16 @@ std::vector<LogMessageView> extractLogMessageViews(const std::string& log_str) {
     size_t end;
   };
 
-  std::vector<HeaderMarker> markers = ranges::subrange<std::sregex_iterator>(std::sregex_iterator(log_str.begin(), log_str.end(), header_pattern),
+  std::vector<HeaderMarker> markers = std::ranges::subrange<std::sregex_iterator>(std::sregex_iterator(log_str.begin(), log_str.end(), header_pattern),
                                        std::sregex_iterator()) |
-      ranges::views::transform([&log_str](const std::smatch& m) {
+      std::views::transform([&log_str](const std::smatch& m) {
         return HeaderMarker{.start = static_cast<size_t>(m.position(0)),
             .timestamp = std::string_view{log_str.data() + m.position(1), static_cast<size_t>(m.length(1))},
             .logger_class = std::string_view{log_str.data() + m.position(2), static_cast<size_t>(m.length(2))},
             .log_level = std::string_view{log_str.data() + m.position(3), static_cast<size_t>(m.length(3))},
             .end = static_cast<size_t>(m.position(0) + m.length(0))
         };
-      }) | ranges::to<std::vector>();
+      }) | std::ranges::to<std::vector>();
 
   markers.push_back(HeaderMarker{.start = log_str.size(),
       .timestamp = {},
@@ -285,11 +286,13 @@ std::vector<LogMessageView> extractLogMessageViews(const std::string& log_str) {
       .end = log_str.size()
   });
 
-  for (auto window: markers | ranges::views::sliding(2)) {
-    messages.push_back(LogMessageView{.timestamp = window[0].timestamp,
-      .logger_class = window[0].logger_class,
-      .log_level = window[0].log_level,
-      .payload = {log_str.data() + window[0].end, window[1].start - window[0].end}});
+  for (size_t i = 0; i + 1 < markers.size(); ++i) {
+    const auto& current = markers[i];
+    const auto& next = markers[i + 1];
+    messages.push_back(LogMessageView{.timestamp = current.timestamp,
+      .logger_class = current.logger_class,
+      .log_level = current.log_level,
+      .payload = {log_str.data() + current.end, next.start - current.end}});
   }
 
   return messages;
@@ -297,8 +300,8 @@ std::vector<LogMessageView> extractLogMessageViews(const std::string& log_str) {
 
 const state::response::SerializedResponseNode* getBundle(const std::vector<state::response::SerializedResponseNode>& manifest,
     const std::string_view bundle_artifact_name) {
-  const auto bundle_it = ranges::find_if(manifest, [bundle_artifact_name](const auto& node) {
-    return node.name == "bundles" && std::end(node.children) != ranges::find_if(node.children, [bundle_artifact_name](const auto& child) {
+  const auto bundle_it = std::ranges::find_if(manifest, [bundle_artifact_name](const auto& node) {
+    return node.name == "bundles" && std::end(node.children) != std::ranges::find_if(node.children, [bundle_artifact_name](const auto& child) {
       return child.name == "artifact" && child.value.to_string() == bundle_artifact_name;
     });
   });
@@ -310,22 +313,22 @@ const state::response::SerializedResponseNode* getBundle(const std::vector<state
 
 const state::response::SerializedResponseNode* getComponentFromBundle(const state::response::SerializedResponseNode& bundle, std::string_view name,
     ResourceType type) {
-  const auto component_manifest = ranges::find_if(bundle.children, [](const auto& bundle_child) { return bundle_child.name == "componentManifest"; });
+  const auto component_manifest = std::ranges::find_if(bundle.children, [](const auto& bundle_child) { return bundle_child.name == "componentManifest"; });
   if (component_manifest == std::end(bundle.children)) {
     return nullptr;
   }
   if (type == ResourceType::Processor) {
-    const auto processors = ranges::find_if(component_manifest->children, [](const auto& c) { return c.name == "processors"; });
+    const auto processors = std::ranges::find_if(component_manifest->children, [](const auto& c) { return c.name == "processors"; });
     if (processors != std::end(component_manifest->children)) {
-      const auto proc_it = ranges::find_if(processors->children, [name](const auto& c) { return c.name == name; });
+      const auto proc_it = std::ranges::find_if(processors->children, [name](const auto& c) { return c.name == name; });
       if (proc_it != std::end(processors->children)) {
         return &(*proc_it);
       }
     }
   } else if (type == ResourceType::ControllerService) {
-    const auto controller_services = ranges::find_if(component_manifest->children, [](const auto& c) { return c.name == "controllerServices"; });
+    const auto controller_services = std::ranges::find_if(component_manifest->children, [](const auto& c) { return c.name == "controllerServices"; });
     if (controller_services != std::end(component_manifest->children)) {
-      const auto controller_service_it = ranges::find_if(controller_services->children, [name](const auto& c) { return c.name == name; });
+      const auto controller_service_it = std::ranges::find_if(controller_services->children, [name](const auto& c) { return c.name == name; });
       if (controller_service_it != std::end(controller_services->children)) {
         return &(*controller_service_it);
       }
@@ -336,7 +339,7 @@ const state::response::SerializedResponseNode* getComponentFromBundle(const stat
 
 namespace {
 std::optional<std::string> getChildAsStr(const state::response::SerializedResponseNode& node, const std::string_view node_name) {
-  const auto child_node = ranges::find_if(node.children, [node_name](const auto& c) { return c.name == node_name; });
+  const auto child_node = std::ranges::find_if(node.children, [node_name](const auto& c) { return c.name == node_name; });
   if (child_node == std::end(node.children)) {
     return std::nullopt;
   }
@@ -346,15 +349,15 @@ std::optional<std::string> getChildAsStr(const state::response::SerializedRespon
 
 std::optional<core::ControllerServiceType> getProcessorPropertyAllowedType(const state::response::SerializedResponseNode& processor_node,
     std::string_view property) {
-  const auto property_descriptors = ranges::find_if(processor_node.children, [](const auto& c) { return c.name == "propertyDescriptors"; });
+  const auto property_descriptors = std::ranges::find_if(processor_node.children, [](const auto& c) { return c.name == "propertyDescriptors"; });
   if (property_descriptors == std::end(processor_node.children)) {
     return std::nullopt;
   }
-  const auto property_descriptor = ranges::find_if(property_descriptors->children, [property](const auto& c) { return c.name == property; });
+  const auto property_descriptor = std::ranges::find_if(property_descriptors->children, [property](const auto& c) { return c.name == property; });
   if (property_descriptor == std::end(property_descriptors->children)) {
     return std::nullopt;
   }
-  const auto type_provided_by_value = ranges::find_if(property_descriptor->children, [](const auto& c) { return c.name == "typeProvidedByValue"; });
+  const auto type_provided_by_value = std::ranges::find_if(property_descriptor->children, [](const auto& c) { return c.name == "typeProvidedByValue"; });
   if (type_provided_by_value == std::end(property_descriptor->children)) {
     return std::nullopt;
   }
@@ -372,7 +375,7 @@ std::optional<core::ControllerServiceType> getProcessorPropertyAllowedType(const
 std::vector<core::ControllerServiceType>
 getControllerServiceProvidedApiImplementations(const state::response::SerializedResponseNode& controller_service_node) {
   std::vector<core::ControllerServiceType> allowed_types;
-  const auto provided_api_implementations = ranges::find_if(controller_service_node.children, [](const auto& c) {
+  const auto provided_api_implementations = std::ranges::find_if(controller_service_node.children, [](const auto& c) {
     return c.name == "providedApiImplementations";
   });
   if (provided_api_implementations == std::end(controller_service_node.children)) {

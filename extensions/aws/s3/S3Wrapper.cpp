@@ -16,7 +16,6 @@
 #include "minifi-cpp/utils/gsl.h"
 #include "utils/RegexUtils.h"
 #include "aws/core/utils/HashingUtils.h"
-#include "range/v3/algorithm/any_of.hpp"
 #include "utils/GeneralUtils.h"
 #include "utils/expected.h"
 #include "fmt/format.h"
@@ -50,7 +49,7 @@ std::string S3Wrapper::getEncryptionString(Aws::S3Crt::Model::ServerSideEncrypti
     return "";
   }
 
-  const auto it = ranges::find(SERVER_SIDE_ENCRYPTION_MAP, encryption, [](const auto& kv) { return kv.second; });
+  const auto it = std::ranges::find(SERVER_SIDE_ENCRYPTION_MAP, encryption, [](const auto& kv) { return kv.second; });
   if (it != SERVER_SIDE_ENCRYPTION_MAP.end()) {
     return std::string{it->first};
   }
@@ -153,7 +152,7 @@ bool S3Wrapper::multipartUploadExistsInS3(const PutObjectRequestParameters& put_
     return false;
   }
 
-  return ranges::any_of(*pending_uploads, [&](const auto& upload) { return upload.key == put_object_params.object_key; });
+  return std::ranges::any_of(*pending_uploads, [&](const auto& upload) { return upload.key == put_object_params.object_key; });
 }
 
 std::optional<MultipartUploadState> S3Wrapper::getMultipartUploadState(const PutObjectRequestParameters& put_object_params) {

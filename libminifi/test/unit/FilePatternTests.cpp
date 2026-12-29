@@ -9,9 +9,7 @@
 #include "unit/TestBase.h"
 #include "unit/Catch.h"
 #include "utils/file/FilePattern.h"
-#include "range/v3/view/map.hpp"
-#include "range/v3/view/join.hpp"
-#include "range/v3/range/conversion.hpp"
+#include "utils/StringUtils.h"
 
 using FilePattern = minifi::utils::file::FilePattern;
 
@@ -48,7 +46,7 @@ TEST_CASE("FilePattern reports error in correct subpattern") {
       {"!./*/../file.txt", "Parent accessor is not supported after wildcards"},
       {"./", "Empty file pattern"}
   };
-  auto pattern = invalid_subpattern | ranges::views::keys | ranges::views::join(',') | ranges::to<std::string>;
+  auto pattern = minifi::utils::string::join(",", invalid_subpattern, [](const auto& entry) { return entry.first; });
   size_t idx = 0;
   FilePattern(pattern, [&] (std::string_view subpattern, std::string_view error) {  // NOLINT(bugprone-unused-raii)
     CHECK(invalid_subpattern[idx].first == subpattern);

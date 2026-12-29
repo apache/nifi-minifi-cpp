@@ -7,7 +7,6 @@
 #include "PutSmb.h"
 #include "utils/MockSmbConnectionControllerService.h"
 #include "unit/SingleProcessorTestController.h"
-#include "range/v3/algorithm/count_if.hpp"
 #include "core/Resource.h"
 #include "unit/ProcessorUtils.h"
 

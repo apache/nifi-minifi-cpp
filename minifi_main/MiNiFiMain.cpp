@@ -54,7 +54,6 @@
 #include "utils/file/AssetManager.h"
 #include "utils/file/FileUtils.h"
 #include "utils/file/PathUtils.h"
-#include "range/v3/algorithm/min_element.hpp"
 #include "core/Repository.h"
 
 namespace minifi = org::apache::nifi::minifi;

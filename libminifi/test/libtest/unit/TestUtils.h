@@ -3,6 +3,7 @@
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 #pragma once
 
+#include <algorithm>
 #include <cassert>
 #include <chrono>
 #include <filesystem>
@@ -24,7 +25,6 @@
 #include "asio/ssl.hpp"
 #include "utils/net/Ssl.h"
 #include "core/Processor.h"
-#include <range/v3/all.hpp>
 #include "./ProcessorUtils.h"
 #include "minifi-cpp/agent/agent_docs.h"
 
@@ -157,7 +157,7 @@ class ExceptionSubStringMatcher : public Catch::Matchers::MatcherBase<T> {
       possible_exception_substrs_(std::move(exception_substr)) {}
 
   bool match(T const& script_exception) const override {
-    return ranges::any_of(possible_exception_substrs_, [what = std::string_view{script_exception.what()}](const auto& possible_exception_substr) {
+    return std::ranges::any_of(possible_exception_substrs_, [what = std::string_view{script_exception.what()}](const auto& possible_exception_substr) {
       return what.find(possible_exception_substr) != std::string_view::npos;
     });
   }

@@ -12,8 +12,7 @@
 #include "core/ProcessSession.h"
 #include "minifi-cpp/core/FlowFile.h"
 #include "core/Resource.h"
-
-#include "range/v3/view.hpp"
+#include "utils/StringUtils.h"
 
 namespace org::apache::nifi::minifi::processors {
 
@@ -31,7 +30,7 @@ void HashContent::onSchedule(core::ProcessContext& context, core::ProcessSession
     std::transform(algo_name.begin(), algo_name.end(), algo_name.begin(), ::toupper);
     std::erase(algo_name, '-');
     if (!HashAlgos.contains(algo_name)) {
-      const auto supported_algorithms = ranges::views::keys(HashAlgos) | ranges::views::join(std::string_view(", ")) | ranges::to<std::string>();
+      const auto supported_algorithms = utils::string::join(", ", HashAlgos, [](const auto& algo) { return algo.first; });
       throw Exception(PROCESS_SCHEDULE_EXCEPTION, algo_name + " is not supported, supported algorithms are: " + supported_algorithms);
     }
     algorithm_ = HashAlgos.at(algo_name);

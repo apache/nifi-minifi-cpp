@@ -2,16 +2,15 @@
 // SPDX-FileCopyrightText: See the NOTICE file distributed with this work for additional information regarding copyright ownership
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 
+#include <algorithm>
 #include <random>
 
 #include "minifi-cpp/FlowFileRecord.h"
 #include "catch2/generators/catch_generators.hpp"
 #include "processors/SegmentContent.h"
-#include "range/v3/algorithm/equal.hpp"
 #include "unit/Catch.h"
 #include "unit/SingleProcessorTestController.h"
 #include "unit/TestBase.h"
-#include "range/v3/algorithm/generate.hpp"
 #include "unit/TestUtils.h"
 
 namespace org::apache::nifi::minifi::processors::test {
@@ -19,7 +18,7 @@ namespace org::apache::nifi::minifi::processors::test {
 std::vector<std::byte> generateRandomData(const size_t n) {
   std::independent_bits_engine<std::default_random_engine, CHAR_BIT, uint16_t> rbe{gsl::narrow_cast<uint16_t>(std::chrono::system_clock::now().time_since_epoch().count())};
   std::vector<std::byte> bytes(n);
-  ranges::generate(bytes, [&]() { return static_cast<std::byte>(rbe()); });
+  std::ranges::generate(bytes, [&]() { return static_cast<std::byte>(rbe()); });
   return bytes;
 }
 
@@ -149,7 +148,7 @@ TEST_CASE("SegmentContent with different sized byte input") {
   size_t segment_size_sum = 0;
   for (size_t segment_i = 0; segment_i < expected_segment_size; ++segment_i) {
     auto segment_bytes = controller.plan->getContentAsBytes(*segments[segment_i]);
-    CHECK(ranges::equal(segment_bytes, calcExpectedSegment(input_data, segment_i, segment_size)));
+    CHECK(std::ranges::equal(segment_bytes, calcExpectedSegment(input_data, segment_i, segment_size)));
     segment_size_sum += segment_bytes.size();
   }
   CHECK(original_size == segment_size_sum);

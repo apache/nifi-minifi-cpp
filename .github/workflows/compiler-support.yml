@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [ { id: gcc-13, base_image: gcc:13-bookworm },
+        platform: [ { id: gcc-14, base_image: gcc:14-bookworm },
                     { id: gcc-15, base_image: gcc:15-trixie } ]
     runs-on: ubuntu-24.04
 

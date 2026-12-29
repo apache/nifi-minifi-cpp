@@ -3,10 +3,10 @@
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 #include "SingleProcessorTestController.h"
 
+#include <algorithm>
 #include <set>
 
 #include "FlowFileRecord.h"
-#include "range/v3/algorithm/all_of.hpp"
 #include "Connection.h"
 #include "TestUtils.h"
 
@@ -54,7 +54,7 @@ bool SingleProcessorTestController::triggerUntil(const std::unordered_map<core::
     for (auto& [relationship, flow_files] : trigger()) {
       result[relationship].insert(result[relationship].end(), flow_files.begin(), flow_files.end());
     }
-    if (ranges::all_of(expected_quantities, [&result](const auto& kv) {
+    if (std::ranges::all_of(expected_quantities, [&result](const auto& kv) {
       const auto& [relationship, expected_quantity] = kv;
       return result[relationship].size() >= expected_quantity;
     })) {

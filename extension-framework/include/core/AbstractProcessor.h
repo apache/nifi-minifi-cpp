@@ -6,7 +6,6 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
-#include "range/v3/view/transform.hpp"
 #include "minifi-cpp/core/Annotation.h"
 #include "core/Core.h"
 #include "core/ProcessorImpl.h"

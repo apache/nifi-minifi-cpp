@@ -5,11 +5,10 @@
 
 #include <utility>
 #include <algorithm>
+#include <ranges>
 
 #include "prometheus/client_metric.h"
 #include "minifi-cpp/core/state/PublishedMetricProvider.h"
-#include "range/v3/range/conversion.hpp"
-#include "range/v3/view/transform.hpp"
 
 namespace org::apache::nifi::minifi::extensions::prometheus {
 
@@ -23,8 +22,8 @@ std::vector<::prometheus::MetricFamily> PublishedMetricGaugeCollection::Collect(
   for (const auto& metric_provider : metric_providers_) {
     for (const auto& metric : metric_provider->calculateMetrics()) {
       ::prometheus::ClientMetric client_metric;
-      client_metric.label = ranges::views::transform(metric.labels, [](auto&& kvp) { return ::prometheus::ClientMetric::Label{kvp.first, kvp.second}; })
-        | ranges::to<std::vector<::prometheus::ClientMetric::Label>>;
+      client_metric.label = std::views::transform(metric.labels, [](auto&& kvp) { return ::prometheus::ClientMetric::Label{kvp.first, kvp.second}; })
+        | std::ranges::to<std::vector<::prometheus::ClientMetric::Label>>();
       client_metric.label.push_back(::prometheus::ClientMetric::Label{"agent_identifier", agent_identifier_});
       client_metric.gauge = ::prometheus::ClientMetric::Gauge{metric.value};
       auto existing_metric = std::find_if(collection.begin(), collection.end(), [&](const auto& metric_family) { return metric_family.name == "minifi_" + metric.name; });

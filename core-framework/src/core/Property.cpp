@@ -4,14 +4,13 @@
 
 #include "minifi-cpp/core/Property.h"
 
+#include <algorithm>
+#include <ranges>
 #include <utility>
 
 #include "minifi-cpp/core/PropertyDefinition.h"
 #include "minifi-cpp/core/PropertyValidator.h"
 #include "utils/PropertyErrors.h"
-#include "range/v3/algorithm/none_of.hpp"
-#include "range/v3/range/conversion.hpp"
-#include "range/v3/view/transform.hpp"
 
 namespace org::apache::nifi::minifi::core {
 std::string Property::getName() const {
@@ -56,7 +55,7 @@ bool Property::operator<(const Property& right) const {
 
 namespace {
 inline std::vector<std::string> createStrings(std::span<const std::string_view> string_views) {
-  return ranges::views::transform(string_views, [](const auto& string_view) { return std::string{string_view}; }) | ranges::to<std::vector>;
+  return std::views::transform(string_views, [](const auto& string_view) { return std::string{string_view}; }) | std::ranges::to<std::vector>();
 }
 }  // namespace
 
@@ -117,7 +116,7 @@ std::expected<std::span<const std::string>, std::error_code> Property::getAllVal
 
 std::expected<void, std::error_code> Property::setValue(std::string value) {
   if (!validator_->validate(value)) { return std::unexpected{PropertyErrorCode::ValidationFailed}; }
-  if (!allowed_values_.empty() && ranges::none_of(allowed_values_, [&](const auto& allowed_value) -> bool { return utils::string::toLower(allowed_value) == utils::string::toLower(value); })) {
+  if (!allowed_values_.empty() && std::ranges::none_of(allowed_values_, [&](const auto& allowed_value) -> bool { return utils::string::toLower(allowed_value) == utils::string::toLower(value); })) {
     return std::unexpected{PropertyErrorCode::ValidationFailed};
   }
   values_.clear();
@@ -127,7 +126,7 @@ std::expected<void, std::error_code> Property::setValue(std::string value) {
 
 std::expected<void, std::error_code> Property::appendValue(std::string value) {
   if (!validator_->validate(value)) { return std::unexpected{PropertyErrorCode::ValidationFailed}; }
-  if (!allowed_values_.empty() && ranges::none_of(allowed_values_, [&](const auto& allowed_value) -> bool { return utils::string::toLower(allowed_value) == utils::string::toLower(value); })) {
+  if (!allowed_values_.empty() && std::ranges::none_of(allowed_values_, [&](const auto& allowed_value) -> bool { return utils::string::toLower(allowed_value) == utils::string::toLower(value); })) {
     return std::unexpected{PropertyErrorCode::ValidationFailed};
   }
   if (values_.empty() && default_value_) { values_.push_back(*default_value_); }

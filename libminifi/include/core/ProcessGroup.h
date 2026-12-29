@@ -27,7 +27,6 @@
 #include "utils/Id.h"
 #include "http/BaseHTTPClient.h"
 #include "utils/CallBackTimer.h"
-#include "range/v3/algorithm/find_if.hpp"
 #include "core/ParameterContext.h"
 
 struct ProcessGroupTestAccessor;
@@ -146,8 +145,8 @@ class ProcessGroup : public CoreComponentImpl {
   template <typename Fun>
   Processor* findProcessor(Fun condition, Traverse traverse) const {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
-    const auto found = ranges::find_if(processors_, condition);
-    if (found != ranges::end(processors_)) {
+    const auto found = std::ranges::find_if(processors_, condition);
+    if (found != std::ranges::end(processors_)) {
       return found->get();
     }
     for (const auto& processGroup : child_process_groups_) {

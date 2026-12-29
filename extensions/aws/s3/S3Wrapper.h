@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <optional>
@@ -26,7 +27,6 @@
 #include "core/logging/LoggerFactory.h"
 #include "minifi-cpp/io/InputStream.h"
 #include "minifi-cpp/io/OutputStream.h"
-#include "range/v3/algorithm/find.hpp"
 #include "utils/ConfigurationUtils.h"
 #include "utils/ListingStateManager.h"
 #include "utils/OptionalUtils.h"
@@ -235,7 +235,7 @@ class S3Wrapper {
   void setCannedAcl(RequestType& request, const std::string& canned_acl) const {
     if (canned_acl.empty()) return;
 
-    const auto it = ranges::find(CANNED_ACL_MAP, canned_acl, [](const auto& kv) { return kv.first; });
+    const auto it = std::ranges::find(CANNED_ACL_MAP, canned_acl, [](const auto& kv) { return kv.first; });
     if (it == CANNED_ACL_MAP.end()) return;
 
     logger_->log_debug("Setting AWS canned ACL [{}]", canned_acl);

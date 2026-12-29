@@ -135,7 +135,7 @@ TEST_CASE_METHOD(LogPublisherTestFixture, "Verify multiple metric nodes in logs"
       [] {
         const auto logs = LogTestController::getInstance().getLogs();
         const auto message_views = utils::extractLogMessageViews(logs);
-        return ranges::any_of(message_views, [](const auto& msg_view) { return isExpectedRepositoryMetricsLogMessage(msg_view, "info"); });
+        return std::ranges::any_of(message_views, [](const auto& msg_view) { return isExpectedRepositoryMetricsLogMessage(msg_view, "info"); });
       },
       100ms));
 }
@@ -152,7 +152,7 @@ TEST_CASE_METHOD(LogPublisherTestFixture, "Verify reloading different metrics", 
       [] {
         const auto logs = LogTestController::getInstance().getLogs();
         const auto message_views = utils::extractLogMessageViews(logs);
-        return ranges::any_of(message_views, [](const auto& msg_view) { return isExpectedRepositoryMetricsLogMessage(msg_view, "info"); });
+        return std::ranges::any_of(message_views, [](const auto& msg_view) { return isExpectedRepositoryMetricsLogMessage(msg_view, "info"); });
       },
       100ms));
   publisher_->clearMetricNodes();
@@ -187,7 +187,7 @@ TEST_CASE_METHOD(LogPublisherTestFixture, "Verify generic and publisher specific
       [] {
         const auto logs = LogTestController::getInstance().getLogs();
         const auto message_views = utils::extractLogMessageViews(logs);
-        return ranges::any_of(message_views, [](const auto& msg_view) { return isExpectedRepositoryMetricsLogMessage(msg_view, "info"); });
+        return std::ranges::any_of(message_views, [](const auto& msg_view) { return isExpectedRepositoryMetricsLogMessage(msg_view, "info"); });
       },
       100ms));
 }
@@ -204,7 +204,7 @@ TEST_CASE_METHOD(LogPublisherTestFixture, "Verify changing log level property fo
       [] {
         const auto logs = LogTestController::getInstance().getLogs();
         const auto message_views = utils::extractLogMessageViews(logs);
-        return ranges::any_of(message_views, [](const auto& msg_view) { return isExpectedRepositoryMetricsLogMessage(msg_view, "debug"); });
+        return std::ranges::any_of(message_views, [](const auto& msg_view) { return isExpectedRepositoryMetricsLogMessage(msg_view, "debug"); });
       },
       100ms));
 }

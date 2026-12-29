@@ -63,8 +63,8 @@ std::deque<Bulletin> BulletinStore::getBulletins(std::optional<std::chrono::syst
 std::vector<Bulletin> BulletinStore::getBulletinsForProcessor(const std::string& processor_uuid) const {
   std::lock_guard<std::mutex> lock(mutex_);
   return bulletins_
-      | std::ranges::views::filter([&](const auto& elem) { return elem.source_id == processor_uuid; })
-      | ranges::to<std::vector>();
+      | std::views::filter([&](const auto& elem) { return elem.source_id == processor_uuid; })
+      | std::ranges::to<std::vector>();
 }
 
 size_t BulletinStore::getMaxBulletinCount() const {

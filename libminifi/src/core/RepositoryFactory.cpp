@@ -10,7 +10,6 @@
 #include "core/repository/FileSystemRepository.h"
 #include "core/repository/VolatileProvenanceRepository.h"
 #include "core/repository/NoOpThreadedRepository.h"
-#include "range/v3/algorithm/transform.hpp"
 
 using namespace std::literals::chrono_literals;
 
@@ -20,7 +19,7 @@ std::unique_ptr<ContentRepository> createContentRepository(const std::string& co
     const std::string& repo_name,
     logging::Logger& logger) {
   std::string class_name_lc = configuration_class_name;
-  ranges::transform(class_name_lc, class_name_lc.begin(), ::tolower);
+  std::ranges::transform(class_name_lc, class_name_lc.begin(), ::tolower);
 
   if (auto return_obj = ClassLoader::getDefaultClassLoader().instantiate<ContentRepository>(class_name_lc, class_name_lc)) {
     return_obj->setName(repo_name);

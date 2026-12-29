@@ -8,6 +8,7 @@
 #include <map>
 #include <string>
 #include <memory>
+#include <span>
 
 #include "io/BufferStream.h"
 #include "minifi-cpp/core/ProcessContext.h"

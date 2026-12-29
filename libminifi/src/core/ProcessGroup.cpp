@@ -367,11 +367,11 @@ void ProcessGroup::getFlowFileContainers(std::map<std::string, Connectable*>& co
 }
 
 Port* ProcessGroup::findPortById(const std::set<Port*>& ports, const utils::Identifier& uuid) {
-  const auto found = ranges::find_if(ports, [&](auto port) {
+  const auto found = std::ranges::find_if(ports, [&](auto port) {
       utils::Identifier port_uuid = port->getUUID();
       return port_uuid && uuid == port_uuid;
     });
-  if (found != ranges::cend(ports)) {
+  if (found != std::ranges::cend(ports)) {
     return *found;
   }
   return nullptr;

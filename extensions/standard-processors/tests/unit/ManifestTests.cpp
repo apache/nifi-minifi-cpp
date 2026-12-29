@@ -4,13 +4,12 @@
 
 #define EXTENSION_LIST "*minifi-system*, *minifi-standard-processors*"  // NOLINT(cppcoreguidelines-macro-usage)
 
+#include <algorithm>
 #include <memory>
 
 #include "core/state/nodes/AgentInformation.h"
 #include "core/state/nodes/DeviceInformation.h"
 #include "minifi-cpp/agent/agent_version.h"
-#include "range/v3/algorithm/contains.hpp"
-#include "range/v3/algorithm/find_if.hpp"
 #include "unit/Catch.h"
 #include "unit/TestBase.h"
 #include "unit/TestUtils.h"
@@ -34,14 +33,14 @@ TEST_CASE("Test Required", "[required]") {
   REQUIRE(processorIndex < resp.children.size());
 
   const auto& processors = resp.children[processorIndex];
-  const auto get_file_it = ranges::find_if(processors.children, [](const auto& child) {
+  const auto get_file_it = std::ranges::find_if(processors.children, [](const auto& child) {
     return child.name == "org.apache.nifi.minifi.processors.GetFile";
   });
   REQUIRE(get_file_it != processors.children.end());
 
   REQUIRE_FALSE(get_file_it->children.empty());
   const auto& get_file_property_descriptors = get_file_it->children[0];
-  const auto batch_size_property_it = ranges::find_if(get_file_property_descriptors.children, [](const auto& property) {
+  const auto batch_size_property_it = std::ranges::find_if(get_file_property_descriptors.children, [](const auto& property) {
     return property.name == "Batch Size";
   });
   REQUIRE(batch_size_property_it != get_file_property_descriptors.children.end());
@@ -221,8 +220,8 @@ std::vector<std::string> listExtensionsInManifest(minifi::state::response::Agent
 TEST_CASE("Compiled but not loaded extensions are not included in the manifest") {
   minifi::state::response::AgentManifest manifest("minifi-system");
   const auto extensions = listExtensionsInManifest(manifest);
-  CHECK(ranges::contains(extensions, "minifi-standard-processors"));
-  CHECK_FALSE(ranges::contains(extensions, "minifi-test-processors"));
+  CHECK(std::ranges::contains(extensions, "minifi-standard-processors"));
+  CHECK_FALSE(std::ranges::contains(extensions, "minifi-test-processors"));
 }
 
 TEST_CASE("Test providedApiImplementations") {

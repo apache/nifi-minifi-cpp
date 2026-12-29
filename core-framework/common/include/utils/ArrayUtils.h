@@ -7,10 +7,8 @@
 #include <array>
 #include <algorithm>
 #include <stdexcept>
+#include <tuple>
 #include <utility>
-
-#include "range/v3/algorithm/transform.hpp"
-#include "range/v3/algorithm/find_if.hpp"
 
 namespace org::apache::nifi::minifi::utils {
 
@@ -61,13 +59,13 @@ constexpr std::string_view array_to_string_view(const std::array<char, size>& in
 template<typename Key, typename Value, size_t Size>
 constexpr std::array<Key, Size> getKeys(const std::array<std::pair<Key, Value>, Size>& mapping) {
   std::array<Key, Size> result;
-  ranges::transform(mapping, result.begin(), [](const auto& kv) { return kv.first; });
+  std::ranges::transform(mapping, result.begin(), [](const auto& kv) { return kv.first; });
   return result;
 }
 
 template<typename Container, typename ComparableToKeyType>
 constexpr auto at(const Container& mapping, ComparableToKeyType key) {
-  const auto it = ranges::find_if(mapping, [key](const auto& kv) { return kv.first == key; });
+  const auto it = std::ranges::find_if(mapping, [key](const auto& kv) { return kv.first == key; });
   if (it != mapping.end()) {
     return it->second;
   }

@@ -339,7 +339,6 @@ target_compile_definitions(${_gsl_lite_real_target} INTERFACE ${GslDefinitions})
 
 include(GetDate)
 include(GetMagicEnum)
-include(GetRangeV3)
 include(GetAsio)
 
 # Setup warning flags
@@ -753,7 +752,7 @@ set(CPACK_COMPONENTS_GROUPING "ALL_COMPONENTS_IN_ONE")
 
 # !WARNING! we need to manually add to CPACK_COMPONENTS_ALL otherwise
 # all components specified in "install" directives are added
-# (including thirdparties like range-v3)
+# (including thirdparties)
 
 list(APPEND CPACK_COMPONENTS_ALL bin)
 cpack_add_component(bin DISPLAY_NAME "MiNiFi C++ executables" REQUIRED)

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: See the NOTICE file distributed with this work for additional information regarding copyright ownership
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
+#include <algorithm>
 #include <memory>
 
 #include "../../include/core/state/nodes/QueueMetrics.h"
@@ -12,7 +13,6 @@
 #include "repository/VolatileContentRepository.h"
 #include "unit/ProvenanceTestHelper.h"
 #include "unit/DummyProcessor.h"
-#include "range/v3/algorithm/find_if.hpp"
 #include "unit/SingleProcessorTestController.h"
 #include "core/ProcessorMetrics.h"
 #include "unit/TestUtils.h"
@@ -23,7 +23,7 @@ using namespace std::literals::chrono_literals;
 namespace org::apache::nifi::minifi::test {
 
 void checkSerializedValue(const std::vector<org::apache::nifi::minifi::state::response::SerializedResponseNode>& children, const std::string& name, const std::string& expected_value) {
-  auto it = ranges::find_if(children, [&](const auto& child) { return child.name == name; });
+  auto it = std::ranges::find_if(children, [&](const auto& child) { return child.name == name; });
   REQUIRE(it != children.end());
   REQUIRE(expected_value == it->value.to_string());
 }

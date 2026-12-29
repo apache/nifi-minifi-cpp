@@ -4,6 +4,8 @@
 
 #include "core/ConfigurableComponentImpl.h"
 
+#include <ranges>
+
 #include "minifi-cpp/core/Property.h"
 #include "utils/PropertyErrors.h"
 
@@ -106,7 +108,7 @@ std::expected<void, std::error_code> ConfigurableComponentImpl::appendDynamicPro
 std::vector<std::string> ConfigurableComponentImpl::getDynamicPropertyKeys() const {
   std::lock_guard<std::mutex> lock(configuration_mutex_);
 
-  return dynamic_properties_ | ranges::views::transform([](const auto& kv) { return kv.first; }) | ranges::to<std::vector>();
+  return dynamic_properties_ | std::views::transform([](const auto& kv) { return kv.first; }) | std::ranges::to<std::vector>();
 }
 
 std::map<std::string, std::string> ConfigurableComponentImpl::getDynamicProperties() const {

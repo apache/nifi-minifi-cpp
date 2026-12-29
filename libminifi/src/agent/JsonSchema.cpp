@@ -14,12 +14,9 @@
 #include "minifi-cpp/agent/agent_docs.h"
 #include "minifi-cpp/agent/agent_version.h"
 #include "minifi-cpp/utils/gsl.h"
-#include "range/v3/range/conversion.hpp"
-#include "range/v3/view/filter.hpp"
-#include "range/v3/view/join.hpp"
-#include "range/v3/view/transform.hpp"
 #include "rapidjson/document.h"
 #include "rapidjson/prettywriter.h"
+#include "utils/StringUtils.h"
 
 namespace org::apache::nifi::minifi::docs {
 
@@ -48,10 +45,7 @@ void writePropertySchema(const core::Property& prop, std::ostream& out) {
   out << R"("description": ")" << escape(prop.getDescription()) << "\"";
   if (const auto& values = prop.getAllowedValues(); !values.empty()) {
     out << R"(, "enum": [)"
-        << (values
-            | ranges::views::transform([] (auto& val) {return '"' + escape(val) + '"';})
-            | ranges::views::join(',')
-            | ranges::to<std::string>())
+        << utils::string::join(",", values, [] (auto& val) {return '"' + escape(val) + '"';})
         << "]";
   }
   if (const auto validator_name = prop.getValidator().getEquivalentNifiStandardValidatorName()) {
@@ -89,11 +83,9 @@ void writeProperties(const PropertyContainer& props, bool supports_dynamic, std:
         << R"("type": "object",)"
         << R"("additionalProperties": )" << (supports_dynamic? "true" : "false") << ","
         << R"("required": [)"
-        << (props
-            | ranges::views::filter([] (auto& prop) {return prop.getRequired() && !prop.getDefaultValue().has_value();})
-            | ranges::views::transform([] (auto& prop) {return '"' + escape(prop.getName()) + '"';})
-            | ranges::views::join(',')
-            | ranges::to<std::string>())
+        << utils::string::join(",",
+            props | std::views::filter([] (auto& prop) {return prop.getRequired() && !prop.getDefaultValue().has_value();}),
+            [] (auto& prop) {return '"' + escape(prop.getName()) + '"';})
         << "]";
 
   out << R"(, "properties": {)";

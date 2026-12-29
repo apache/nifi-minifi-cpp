@@ -4,6 +4,7 @@
 
 #include "PutKinesisStream.h"
 
+#include <algorithm>
 #include <memory>
 #include <random>
 #include <ranges>
@@ -14,8 +15,6 @@
 #include "minifi-cpp/core/ProcessContext.h"
 #include "core/ProcessSession.h"
 #include "core/Resource.h"
-#include "range/v3/algorithm/for_each.hpp"
-#include "range/v3/view.hpp"
 #include "utils/ProcessorConfigUtils.h"
 
 namespace org::apache::nifi::minifi::aws::processors {
@@ -108,7 +107,7 @@ std::unordered_map<std::string, PutKinesisStream::StreamBatch> PutKinesisStream:
 void PutKinesisStream::processBatch(StreamBatch& stream_batch, const Aws::Kinesis::KinesisClient& client) const {
   const auto put_record_result = client.PutRecords(stream_batch.request);
   if (!put_record_result.IsSuccess()) {
-    ranges::for_each(stream_batch.items, [&](auto& item) {
+    std::ranges::for_each(stream_batch.items, [&](auto& item) {
       item.result = std::unexpected{BatchItemError{
         .error_message = put_record_result.GetError().GetMessage(),
         .error_code = std::to_string(static_cast<int>(put_record_result.GetError().GetResponseCode()))}};
@@ -120,7 +119,7 @@ void PutKinesisStream::processBatch(StreamBatch& stream_batch, const Aws::Kinesi
   if (result_records.size() != stream_batch.items.size()) {
     logger_->log_critical("PutKinesisStream record size ({}) and result size ({}) mismatch in {} cannot tell which record succeeded and which didnt",
         stream_batch.items.size(), result_records.size(), stream_batch.request.GetStreamName());
-    ranges::for_each(stream_batch.items, [&](auto& item) {
+    std::ranges::for_each(stream_batch.items, [&](auto& item) {
       item.result = std::unexpected{BatchItemError{
         .error_message = "Record size mismatch",
         .error_code = std::nullopt}};

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <map>
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -14,15 +15,10 @@
 #include "core/Resource.h"
 #include "core/logging/LoggerFactory.h"
 #include "io/StreamPipe.h"
-#include "range/v3/range/conversion.hpp"
-#include "range/v3/view/join.hpp"
-#include "range/v3/view/tail.hpp"
-#include "range/v3/view/transform.hpp"
-#include "range/v3/algorithm/all_of.hpp"
-#include "range/v3/algorithm/any_of.hpp"
 #include "utils/OptionalUtils.h"
 #include "utils/ProcessorConfigUtils.h"
 #include "utils/Searcher.h"
+#include "utils/StringUtils.h"
 
 namespace org::apache::nifi::minifi::processors {
 
@@ -228,7 +224,7 @@ void RouteText::onTrigger(core::ProcessContext& context, core::ProcessSession& s
     auto dynamic_property_keys = context.getDynamicPropertyKeys();
     switch (routing_) {
       case route_text::Routing::ALL: {
-        if (ranges::all_of(dynamic_property_keys, [&] (const auto& property_name) {
+        if (std::ranges::all_of(dynamic_property_keys, [&] (const auto& property_name) {
           return matchSegment(matching_context, segment, property_name);
         })) {
           flow_file_contents[{Matched, group}] += original_value;
@@ -238,7 +234,7 @@ void RouteText::onTrigger(core::ProcessContext& context, core::ProcessSession& s
         return;
       }
       case route_text::Routing::ANY: {
-        if (ranges::any_of(dynamic_property_keys, [&] (const auto& property_name) {
+        if (std::ranges::any_of(dynamic_property_keys, [&] (const auto& property_name) {
           return matchSegment(matching_context, segment, property_name);
         })) {
           flow_file_contents[{Matched, group}] += original_value;
@@ -368,10 +364,7 @@ std::optional<std::string> RouteText::getGroup(const std::string_view& segment) 
   }
   // unused capturing groups default to empty string
   auto to_string = [] (const auto& submatch) -> std::string {return submatch;};
-  return ranges::views::tail(match_result)  // only join the capture groups
-    | ranges::views::transform(to_string)
-    | ranges::views::join(std::string_view(", "))
-    | ranges::to<std::string>();
+  return utils::string::join(", ", match_result | std::views::drop(1), to_string);  // only join the capture groups
 }
 
 

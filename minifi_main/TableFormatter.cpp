@@ -6,11 +6,8 @@
 
 #include <algorithm>
 
-#include "range/v3/view/transform.hpp"
-#include "range/v3/view/join.hpp"
-#include "range/v3/range/conversion.hpp"
-
 #include "minifi-cpp/utils/gsl.h"
+#include "utils/StringUtils.h"
 
 namespace {
 
@@ -24,10 +21,7 @@ std::string formatRow(const std::vector<std::string>& items, const std::vector<s
 }
 
 std::string formatSeparator(const std::vector<size_t>& widths) {
-  std::string result = widths
-      | ranges::views::transform([](size_t width) { return std::string(width + 2, '-'); })
-      | ranges::views::join('|')
-      | ranges::to<std::string>();
+  const auto result = org::apache::nifi::minifi::utils::string::join("|", widths, [](size_t width) { return std::string(width + 2, '-'); });
   return '|' + result + "|\n";
 }
 

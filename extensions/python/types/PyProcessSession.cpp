@@ -8,7 +8,6 @@
 #include "PyRelationship.h"
 #include "types/PyOutputStream.h"
 #include "types/PyInputStream.h"
-#include "range/v3/algorithm/remove_if.hpp"
 #include "minifi-cpp/utils/gsl.h"
 
 namespace org::apache::nifi::minifi::extensions::python {
@@ -88,7 +87,7 @@ std::shared_ptr<core::FlowFile> PyProcessSession::clone(const std::shared_ptr<co
 
 void PyProcessSession::remove(const std::shared_ptr<core::FlowFile>& flow_file) {
   session_.remove(flow_file);
-  flow_files_.erase(ranges::remove_if(flow_files_, [&flow_file](const auto& ff)-> bool { return ff == flow_file; }), flow_files_.end());
+  std::erase(flow_files_, flow_file);
 }
 
 std::string PyProcessSession::getContentsAsString(const std::shared_ptr<core::FlowFile>& flow_file) {

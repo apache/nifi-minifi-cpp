@@ -14,6 +14,7 @@
 #include <memory>
 #include <filesystem>
 #include <optional>
+#include <span>
 #include <string>
 #include <functional>
 

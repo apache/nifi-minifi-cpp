@@ -8,6 +8,7 @@
 #include <concepts>
 #include <functional>
 #include <ranges>
+#include <span>
 #include <string_view>
 #include <vector>
 

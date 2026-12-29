@@ -28,7 +28,6 @@ shared_requires = (
     "json-schema-validator/2.4.0",
     "pugixml/1.16",
     "yaml-cpp/0.9.0",
-    "range-v3/0.12.0",
     "magic_enum/0.9.8@minifi/develop",
     "date/3.0.4",
     "rapidjson/cci.20250205",
