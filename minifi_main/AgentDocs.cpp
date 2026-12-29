@@ -18,10 +18,6 @@
 #include "core/state/nodes/AgentInformation.h"
 #include "minifi-cpp/agent/agent_version.h"
 #include "minifi-cpp/core/PropertyValidator.h"
-#include "range/v3/algorithm/lexicographical_compare.hpp"
-#include "range/v3/range/conversion.hpp"
-#include "range/v3/view/join.hpp"
-#include "range/v3/view/transform.hpp"
 #include "utils/StringUtils.h"
 #include "utils/file/FileUtils.h"
 
@@ -41,7 +37,7 @@ std::string formatAllowedValues(const minifi::core::Property& property) {
     return "true<br/>false";
   }
   const auto allowed_values = property.getAllowedValues();
-  return allowed_values | ranges::views::join(std::string_view{"<br/>"}) | ranges::to<std::string>();
+  return minifi::utils::string::join("<br/>", allowed_values);
 }
 
 std::string formatDescription(std::string_view description_view, bool is_sensitive = false, bool supports_expression_language = false) {

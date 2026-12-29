@@ -2,14 +2,14 @@
 // SPDX-FileCopyrightText: See the NOTICE file distributed with this work for additional information regarding copyright ownership
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 
+#include <algorithm>
+
 #include "unit/TestBase.h"
 #include "unit/Catch.h"
 #include "ListSmb.h"
 #include "unit/TestUtils.h"
 #include "utils/MockSmbConnectionControllerService.h"
 #include "unit/SingleProcessorTestController.h"
-#include "range/v3/algorithm/count_if.hpp"
-#include "range/v3/algorithm/find_if.hpp"
 #include "core/Resource.h"
 #include "unit/ProcessorUtils.h"
 
@@ -30,7 +30,7 @@ TEST_CASE("ListSmb invalid network path") {
 }
 
 bool checkForFlowFileWithAttributes(const std::vector<std::shared_ptr<core::FlowFile>>& result, ListSmbExpectedAttributes expected_attributes) {
-  auto matching_flow_file = ranges::find_if(result, [&](const auto& flow_file) { return flow_file->getAttribute(core::SpecialFlowAttribute::FILENAME) == expected_attributes.expected_filename; });
+  auto matching_flow_file = std::ranges::find_if(result, [&](const auto& flow_file) { return flow_file->getAttribute(core::SpecialFlowAttribute::FILENAME) == expected_attributes.expected_filename; });
   if (matching_flow_file == result.end()) {
     return false;
   }

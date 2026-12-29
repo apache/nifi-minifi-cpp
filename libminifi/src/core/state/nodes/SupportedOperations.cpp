@@ -3,10 +3,10 @@
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 
 #include "core/state/nodes/SupportedOperations.h"
+
+#include <algorithm>
+#include <ranges>
 #include "core/Resource.h"
-#include "range/v3/algorithm/contains.hpp"
-#include "range/v3/view/filter.hpp"
-#include "range/v3/view/view.hpp"
 #include "utils/Enum.h"
 
 namespace org::apache::nifi::minifi::state::response {
@@ -32,9 +32,9 @@ void SupportedOperations::addProperty(SerializedResponseNode& properties, const 
 SupportedOperations::Metadata SupportedOperations::buildUpdatePropertiesMetadata() const {
   SerializedResponseNode supported_config_updates{.name = "availableProperties", .array = true};
   auto sensitive_properties = Configuration::getSensitiveProperties(configuration_reader_);
-  auto updatable_not_sensitive_configuration_properties = minifi::Configuration::CONFIGURATION_PROPERTIES | ranges::views::filter([&](const auto& configuration_property) {
+  auto updatable_not_sensitive_configuration_properties = minifi::Configuration::CONFIGURATION_PROPERTIES | std::views::filter([&](const auto& configuration_property) {
     const auto& configuration_property_name = configuration_property.first;
-    return !ranges::contains(sensitive_properties, configuration_property_name)
+    return !std::ranges::contains(sensitive_properties, configuration_property_name)
         && (!update_policy_controller_ || update_policy_controller_->canUpdate(std::string(configuration_property_name)));
   });
 

@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: See the NOTICE file distributed with this work for additional information regarding copyright ownership
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 
+#include <algorithm>
+
 #undef LOAD_EXTENSIONS
 #include "unit/TestBase.h"
 #include "unit/Catch.h"
@@ -14,7 +16,6 @@
 #include "core/state/nodes/AgentInformation.h"
 #include "core/ProcessorImpl.h"
 #include "core/reporting/ReportingTaskBase.h"
-#include "range/v3/algorithm/find_if.hpp"
 
 using minifi::state::response::SerializedResponseNode;
 
@@ -147,7 +148,7 @@ TEST_CASE("Manifest indicates property type requirement") {
     CHECK(get(type, "artifact").value == "minifi-system");
   }
   {
-    auto prop_it = ranges::find_if(properties, [&](auto& prop) { return get(prop, "name").value == "Example Apache Property"; });
+    auto prop_it = std::ranges::find_if(properties, [&](auto& prop) { return get(prop, "name").value == "Example Apache Property"; });
     REQUIRE(prop_it != properties.end());
 
     auto& type = get(*prop_it, "typeProvidedByValue");
@@ -178,7 +179,7 @@ TEST_CASE("Manifest lists reporting tasks") {
 
   auto& reporting_tasks = get(nodes.at(0), "reportingTasks").children;
 
-  auto example_task_it = ranges::find_if(reporting_tasks, [&](auto& reporting_task) {
+  auto example_task_it = std::ranges::find_if(reporting_tasks, [&](auto& reporting_task) {
     return get(reporting_task, "type").value == "test.apple.ExampleReportingTask";
   });
   REQUIRE(example_task_it != reporting_tasks.end());
@@ -186,7 +187,7 @@ TEST_CASE("Manifest lists reporting tasks") {
   CHECK(get(*example_task_it, "typeDescription").value == "An example reporting task");
 
   auto& properties = get(*example_task_it, "propertyDescriptors").children;
-  auto prop_it = ranges::find_if(properties, [&](auto& prop) { return get(prop, "name").value == "Example Reporting Property"; });
+  auto prop_it = std::ranges::find_if(properties, [&](auto& prop) { return get(prop, "name").value == "Example Reporting Property"; });
   REQUIRE(prop_it != properties.end());
   CHECK(get(*prop_it, "required").value.to_string() == "true");
 }

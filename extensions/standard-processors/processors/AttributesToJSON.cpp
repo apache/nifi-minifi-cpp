@@ -3,12 +3,12 @@
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 #include "AttributesToJSON.h"
 
+#include <algorithm>
 #include <unordered_set>
 
 #include "rapidjson/writer.h"
 #include "utils/StringUtils.h"
 #include "utils/ProcessorConfigUtils.h"
-#include "range/v3/algorithm/find.hpp"
 #include "core/ProcessSession.h"
 #include "minifi-cpp/core/ProcessContext.h"
 #include "core/Resource.h"
@@ -41,7 +41,7 @@ void AttributesToJSON::onSchedule(core::ProcessContext& context, core::ProcessSe
 
 bool AttributesToJSON::isCoreAttributeToBeFiltered(const std::string& attribute) const {
   const auto& special_attributes = core::SpecialFlowAttribute::getSpecialFlowAttributes();
-  return !include_core_attributes_ && ranges::find(special_attributes, attribute) != ranges::end(special_attributes);
+  return !include_core_attributes_ && std::ranges::find(special_attributes, attribute) != std::ranges::end(special_attributes);
 }
 
 std::optional<std::unordered_set<std::string>> AttributesToJSON::getAttributesToBeWritten(const core::FlowFile::AttributeMap& flowfile_attributes) const {

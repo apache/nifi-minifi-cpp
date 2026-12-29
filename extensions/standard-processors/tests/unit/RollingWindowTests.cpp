@@ -2,11 +2,10 @@
 // SPDX-FileCopyrightText: See the NOTICE file distributed with this work for additional information regarding copyright ownership
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 #include <algorithm>
+#include <ranges>
 #include <string_view>
 #include "unit/Catch.h"
 #include "RollingWindow.h"
-#include "range/v3/view/zip.hpp"
-#include "range/v3/algorithm/contains.hpp"
 
 namespace org::apache::nifi::minifi::test {
 
@@ -23,7 +22,7 @@ bool compareEntriesTimestamps(std::vector<RollingWindow::Entry> entries,
   if (entries.size() != expected_timestamps.size()) {
     return false;
   }
-  const auto pairs = ranges::views::zip(entries, expected_timestamps);
+  const auto pairs = std::views::zip(entries, expected_timestamps);
   return std::all_of(std::begin(pairs), std::end(pairs), [](const auto& pair) {
     return std::get<0>(pair).timestamp == std::get<1>(pair);
   });
@@ -45,9 +44,9 @@ TEST_CASE("RollingWindow: fix time window, oldest entries are removed first", "[
     window.removeOlderThan(1);
     const auto entries = window.getEntries();
     REQUIRE(compareEntriesTimestamps(entries, {1, 2, 3, 4}));
-    REQUIRE(ranges::contains(entries, std::string_view{"1"}, &RollingWindow::Entry::value));
-    REQUIRE(ranges::contains(entries, std::string_view{"2bar"}, &RollingWindow::Entry::value));
-    REQUIRE(ranges::contains(entries, std::string_view{"3foo"}, &RollingWindow::Entry::value));
+    REQUIRE(std::ranges::contains(entries, std::string_view{"1"}, &RollingWindow::Entry::value));
+    REQUIRE(std::ranges::contains(entries, std::string_view{"2bar"}, &RollingWindow::Entry::value));
+    REQUIRE(std::ranges::contains(entries, std::string_view{"3foo"}, &RollingWindow::Entry::value));
   }
 
   SECTION("removeOlderThan(2): removes 1") {

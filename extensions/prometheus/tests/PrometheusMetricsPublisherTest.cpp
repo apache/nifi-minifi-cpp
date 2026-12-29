@@ -11,8 +11,6 @@
 #include "MetricsExposer.h"
 #include "core/state/nodes/ResponseNodeLoader.h"
 #include "core/RepositoryFactory.h"
-#include "range/v3/algorithm/find_if.hpp"
-#include "range/v3/algorithm/contains.hpp"
 
 namespace org::apache::nifi::minifi::extensions::prometheus::test {
 
@@ -105,11 +103,11 @@ TEST_CASE_METHOD(PrometheusPublisherTestFixtureWithDummyExposer, "Test adding me
   auto collection = stored_metrics->Collect();
   for (const auto& metric_family : collection) {
     for (const auto& prometheus_metric : metric_family.metric) {
-      auto metric_class_label_it = ranges::find_if(prometheus_metric.label, [](const auto& label) { return label.name == "metric_class"; });
-      REQUIRE(metric_class_label_it != ranges::end(prometheus_metric.label));
-      REQUIRE(ranges::contains(valid_metrics_without_flow, metric_class_label_it->value));
-      auto agent_identifier_label_it = ranges::find_if(prometheus_metric.label, [](const auto& label) { return label.name == "agent_identifier"; });
-      REQUIRE(agent_identifier_label_it != ranges::end(prometheus_metric.label));
+      auto metric_class_label_it = std::ranges::find_if(prometheus_metric.label, [](const auto& label) { return label.name == "metric_class"; });
+      REQUIRE(metric_class_label_it != std::ranges::end(prometheus_metric.label));
+      REQUIRE(std::ranges::contains(valid_metrics_without_flow, metric_class_label_it->value));
+      auto agent_identifier_label_it = std::ranges::find_if(prometheus_metric.label, [](const auto& label) { return label.name == "agent_identifier"; });
+      REQUIRE(agent_identifier_label_it != std::ranges::end(prometheus_metric.label));
       REQUIRE(agent_identifier_label_it->value == "AgentId-1");
     }
   }

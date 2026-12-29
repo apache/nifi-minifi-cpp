@@ -5,11 +5,11 @@
 
 #include <string>
 #include <filesystem>
+#include <ranges>
 #include <vector>
 #include <utility>
 
 #include "PythonScriptEngine.h"
-#include "range/v3/range/conversion.hpp"
 #include "core/Resource.h"
 
 namespace org::apache::nifi::minifi::extensions::python {
@@ -22,7 +22,7 @@ void PythonScriptExecutor::onTrigger(core::ProcessContext& context, core::Proces
   gsl_Expects(std::holds_alternative<std::filesystem::path>(script_to_run_) || std::holds_alternative<std::string>(script_to_run_));
 
   if (module_directory_) {
-    python_script_engine_->appendModulePaths(utils::string::splitAndTrimRemovingEmpty(*module_directory_, ",") | ranges::to<std::vector<std::filesystem::path>>());
+    python_script_engine_->appendModulePaths(utils::string::splitAndTrimRemovingEmpty(*module_directory_, ",") | std::ranges::to<std::vector<std::filesystem::path>>());
   }
 
   if (std::holds_alternative<std::filesystem::path>(script_to_run_))

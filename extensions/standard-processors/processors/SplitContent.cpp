@@ -4,8 +4,6 @@
 
 #include "SplitContent.h"
 
-#include <range/v3/view/split.hpp>
-
 #include "minifi-cpp/core/FlowFile.h"
 #include "minifi-cpp/core/ProcessContext.h"
 #include "core/ProcessSession.h"

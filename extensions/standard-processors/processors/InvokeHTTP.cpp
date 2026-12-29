@@ -9,6 +9,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -17,8 +18,6 @@
 #include "minifi-cpp/core/ProcessContext.h"
 #include "core/Resource.h"
 #include "io/BufferStream.h"
-#include "range/v3/algorithm/any_of.hpp"
-#include "range/v3/view/filter.hpp"
 #include "utils/OptionalUtils.h"
 #include "utils/ProcessorConfigUtils.h"
 #include "minifi-cpp/utils/gsl.h"
@@ -223,19 +222,20 @@ bool InvokeHTTP::shouldEmitFlowFile() const {
 bool InvokeHTTP::appendHeaders(const core::FlowFile& flow_file, std::invocable<std::string, std::string> auto append_header) {
   if (!attributes_to_send_) return true;
   const auto key_fn = [](const std::pair<std::string, std::string>& pair) { return pair.first; };
+  const auto has_valid_header_name = [&](const auto& pair) { return http::HTTPClient::isValidHttpHeaderField(key_fn(pair)); };
   const auto original_attributes = flow_file.getAttributes();
   // non-const views, because otherwise it doesn't satisfy viewable_range, and transform would fail
-  ranges::viewable_range auto matching_attributes = original_attributes
-      | ranges::views::filter([this](const auto& key) { return utils::regexMatch(key, *attributes_to_send_); }, key_fn);
+  std::ranges::viewable_range auto matching_attributes = original_attributes
+      | std::views::filter([this, &key_fn](const auto& pair) { return utils::regexMatch(key_fn(pair), *attributes_to_send_); });
   switch (invalid_http_header_field_handling_strategy_) {
     case invoke_http::InvalidHTTPHeaderFieldHandlingOption::fail:
-      if (ranges::any_of(matching_attributes, std::not_fn(&http::HTTPClient::isValidHttpHeaderField), key_fn)) return false;
+      if (!std::ranges::all_of(matching_attributes, has_valid_header_name)) return false;
       for (const auto& header: matching_attributes) {
         std::invoke(append_header, header.first, http::HTTPClient::removeInvalidCharactersFromHttpHeaderFieldBody(header.second));
       }
       return true;
     case invoke_http::InvalidHTTPHeaderFieldHandlingOption::drop:
-      for (const auto& header: matching_attributes | ranges::views::filter(&http::HTTPClient::isValidHttpHeaderField, key_fn)) {
+      for (const auto& header: matching_attributes | std::views::filter(has_valid_header_name)) {
         std::invoke(append_header, header.first, http::HTTPClient::removeInvalidCharactersFromHttpHeaderFieldBody(header.second));
       }
       return true;

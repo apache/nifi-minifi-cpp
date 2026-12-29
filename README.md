@@ -119,7 +119,7 @@ Reporting tasks run periodically in the background, independently of the dataflo
 #### Utilities
 * CMake 3.26 or greater
 * Compiler
-  * g++ 13 or greater
+  * g++ 14 or greater
   * clang 20 or greater
   * msvc 19.33 or greater
 * bison 3.0.x+ (3.2 has been shown to fail builds)

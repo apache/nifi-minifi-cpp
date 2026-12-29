@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: See the NOTICE file distributed with this work for additional information regarding copyright ownership
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 
-#include "range/v3/algorithm/find_if.hpp"
+#include <algorithm>
 
 #include "unit/Catch.h"
 #include "catch2/matchers/catch_matchers_string.hpp"
@@ -91,14 +91,14 @@ TEST_CASE_METHOD(PublishMQTTTestFixture, "PublishMQTT can publish the number of 
   SECTION("heartbeat metric") {
     const auto serialized_nodes = minifi::state::response::ResponseNode::serializeAndMergeResponseNodes({node});
     REQUIRE_FALSE(serialized_nodes.empty());
-    const auto it = ranges::find_if(serialized_nodes[0].children, [](const auto& metric) { return metric.name == "InFlightMessageCount"; });
+    const auto it = std::ranges::find_if(serialized_nodes[0].children, [](const auto& metric) { return metric.name == "InFlightMessageCount"; });
     REQUIRE(it != serialized_nodes[0].children.end());
     CHECK(it->value == "0");
   }
 
   SECTION("Prometheus metric") {
     const auto metrics = node->calculateMetrics();
-    const auto it = ranges::find_if(metrics, [](const auto& metric) { return metric.name == "in_flight_message_count"; });
+    const auto it = std::ranges::find_if(metrics, [](const auto& metric) { return metric.name == "in_flight_message_count"; });
     REQUIRE(it != metrics.end());
     CHECK(it->value == 0.0);
   }

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <memory>
+#include <ranges>
 #include <string>
 #include <vector>
 
@@ -20,8 +21,6 @@
 #include "minifi-cpp/agent/agent_version.h"
 #include "minifi-cpp/core/ProcessorDescriptor.h"
 #include "minifi-cpp/core/logging/AdvancedLogger.h"
-#include "range/v3/algorithm.hpp"
-#include "range/v3/view/filter.hpp"
 #include "utils/Environment.h"
 #include "utils/ExtensionInitUtils.h"
 #include "utils/Locations.h"
@@ -177,8 +176,8 @@ class PythonCreator : public minifi::core::CoreComponentImpl {
       utils::file::addFilesMatchingExtension(logger_, path, ".py", classpaths_);
     }
     classpaths_ = classpaths_
-      | ranges::views::filter([] (auto& path) { return path.string().find("nifiapi") == std::string::npos && path.string().find("__init__") == std::string::npos; })
-      | ranges::to<std::vector<std::filesystem::path>>();
+      | std::views::filter([] (auto& path) { return path.string().find("nifiapi") == std::string::npos && path.string().find("__init__") == std::string::npos; })
+      | std::ranges::to<std::vector<std::filesystem::path>>();
   }
 
   std::string getPackage(const std::string &basePath, const std::string &pythonscript) {
@@ -193,7 +192,7 @@ class PythonCreator : public minifi::core::CoreComponentImpl {
     if (python_package.length() > 1 && python_package.at(0) == '.') {
       python_package = python_package.substr(1);
     }
-    ranges::transform(python_package, python_package.begin(), ::tolower);
+    std::ranges::transform(python_package, python_package.begin(), ::tolower);
     return python_package;
   }
 

@@ -2,10 +2,11 @@
 // SPDX-FileCopyrightText: See the NOTICE file distributed with this work for additional information regarding copyright ownership
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 #include "parameter-providers/EnvironmentVariableParameterProvider.h"
+
+#include <ranges>
 #include "core/Resource.h"
 #include "utils/Environment.h"
 #include "minifi-cpp/Exception.h"
-#include "range/v3/view/filter.hpp"
 #include "utils/RegexUtils.h"
 
 namespace org::apache::nifi::minifi::parameter_providers {
@@ -42,8 +43,8 @@ void EnvironmentVariableParameterProvider::filterEnvironmentVariablesByCommaSepa
   }
   if (!included_environment_variables.empty()) {
     environment_variables = environment_variables
-      | ranges::views::filter([&included_environment_variables](const auto& kvp) { return included_environment_variables.contains(kvp.first); })
-      | ranges::to<std::unordered_map<std::string, std::string>>();
+      | std::views::filter([&included_environment_variables](const auto& kvp) { return included_environment_variables.contains(kvp.first); })
+      | std::ranges::to<std::unordered_map<std::string, std::string>>();
   } else {
     throw core::ParameterException("Environment Variable Inclusion Strategy is set to Comma-Separated, but no value is defined in Include Environment Variables property");
   }
@@ -55,8 +56,8 @@ void EnvironmentVariableParameterProvider::filterEnvironmentVariablesByRegularEx
     logger_->log_debug("Filtering environment variables using regular expression: {}", *env_variable_regex_str);
     utils::Regex regex(*env_variable_regex_str);
     environment_variables = environment_variables
-      | ranges::views::filter([&regex](const auto& kvp) { return minifi::utils::regexMatch(kvp.first, regex); })
-      | ranges::to<std::unordered_map<std::string, std::string>>();
+      | std::views::filter([&regex](const auto& kvp) { return minifi::utils::regexMatch(kvp.first, regex); })
+      | std::ranges::to<std::unordered_map<std::string, std::string>>();
   } else {
     throw core::ParameterException("Environment Variable Inclusion Strategy is set to Regular Expression, but no regex is defined in Include Environment Variables property");
   }

@@ -3,10 +3,10 @@
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 #include "c2/FlowStatusRequest.h"
 
+#include <ranges>
+
 #include "utils/StringUtils.h"
 #include "utils/Enum.h"
-#include "range/v3/view/transform.hpp"
-#include "range/v3/range/conversion.hpp"
 
 namespace org::apache::nifi::minifi::c2 {
 
@@ -29,14 +29,14 @@ FlowStatusRequest::FlowStatusRequest(std::string_view query_string) {
   }
 
   options = (option_vector_strings
-    | ranges::views::transform([](const std::string& option_string) {
+    | std::views::transform([](const std::string& option_string) {
         auto result = magic_enum::enum_cast<FlowStatusQueryOption>(option_string);
         if (!result) {
           throw std::invalid_argument("Invalid query option: " + option_string);
         }
         return *result;
       })
-    | ranges::to<std::unordered_set<FlowStatusQueryOption>>());
+    | std::ranges::to<std::unordered_set<FlowStatusQueryOption>>());
 }
 
 }  // namespace org::apache::nifi::minifi::c2

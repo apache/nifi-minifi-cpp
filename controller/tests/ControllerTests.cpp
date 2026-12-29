@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: See the NOTICE file distributed with this work for additional information regarding copyright ownership
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
+#include <algorithm>
 #include <vector>
 #include <memory>
 #include <utility>
@@ -8,7 +9,6 @@
 #include <filesystem>
 #include <fstream>
 #include "fmt/format.h"
-#include "range/v3/algorithm/find.hpp"
 
 #include "unit/TestBase.h"
 #include "unit/Catch.h"
@@ -389,9 +389,9 @@ TEST_CASE_METHOD(ControllerTestFixture, "Test connection getters", "[controllerT
     minifi::controller::listConnections(controller_socket_data_, connection_stream);
     auto lines = minifi::utils::string::splitRemovingEmpty(connection_stream.str(), "\n");
     CHECK(lines.size() == 3);
-    CHECK(ranges::find(lines, "Connection Names:") != ranges::end(lines));
-    CHECK(ranges::find(lines, "con1") != ranges::end(lines));
-    CHECK(ranges::find(lines, "con2") != ranges::end(lines));
+    CHECK(std::ranges::find(lines, "Connection Names:") != std::ranges::end(lines));
+    CHECK(std::ranges::find(lines, "con1") != std::ranges::end(lines));
+    CHECK(std::ranges::find(lines, "con2") != std::ranges::end(lines));
   }
 
   {
@@ -399,8 +399,8 @@ TEST_CASE_METHOD(ControllerTestFixture, "Test connection getters", "[controllerT
     minifi::controller::listConnections(controller_socket_data_, connection_stream, false);
     auto lines = minifi::utils::string::splitRemovingEmpty(connection_stream.str(), "\n");
     CHECK(lines.size() == 2);
-    CHECK(ranges::find(lines, "con1") != ranges::end(lines));
-    CHECK(ranges::find(lines, "con2") != ranges::end(lines));
+    CHECK(std::ranges::find(lines, "con1") != std::ranges::end(lines));
+    CHECK(std::ranges::find(lines, "con2") != std::ranges::end(lines));
   }
 }
 

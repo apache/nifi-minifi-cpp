@@ -8,14 +8,12 @@
 
 #include "MockUtils.h"
 #include "api/core/ProcessSession.h"
-#include "range/v3/range/conversion.hpp"
-#include "range/v3/view/transform.hpp"
 
 struct minifi_flow_file {
   explicit minifi_flow_file(std::string content_str) {
     this->content = content_str
-           | ranges::views::transform([](char c) { return static_cast<std::byte>(c); })
-           | ranges::to<std::vector<std::byte>>();
+           | std::views::transform([](char c) { return static_cast<std::byte>(c); })
+           | std::ranges::to<std::vector<std::byte>>();
   }
 
   ~minifi_flow_file() = default;

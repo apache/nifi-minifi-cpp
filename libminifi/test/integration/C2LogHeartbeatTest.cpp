@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: See the NOTICE file distributed with this work for additional information regarding copyright ownership
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
+#include <algorithm>
+#include <ranges>
+
 #include "unit/TestBase.h"
 
 #include "c2/C2Agent.h"
@@ -9,12 +12,6 @@
 #include "protocols/RESTSender.h"
 #include "integration/HTTPIntegrationBase.h"
 #include "integration/HTTPHandlers.h"
-#include "range/v3/action/sort.hpp"
-#include "range/v3/action/unique.hpp"
-#include "range/v3/range/conversion.hpp"
-#include "range/v3/view/filter.hpp"
-#include "range/v3/view/split.hpp"
-#include "range/v3/view/transform.hpp"
 #include "unit/TestUtils.h"
 #include "utils/StringUtils.h"
 #include "properties/Configuration.h"
@@ -40,12 +37,14 @@ class VerifyLogC2Heartbeat : public VerifyC2Base {
         "\"operation\": \"heartbeat\""));
 
     const auto log = LogTestController::getInstance().getLogs();
-    auto types_in_heartbeat = log | ranges::views::split('\n')
-        | ranges::views::transform([](auto&& rng) { return rng | ranges::to<std::string>; })
-        | ranges::views::filter([](auto&& line) { return minifi::utils::string::startsWith(line, "                                \"type\":"); })
-        | ranges::to<std::vector<std::string>>;
+    auto types_in_heartbeat = log | std::views::split('\n')
+        | std::views::transform([](auto&& rng) { return std::string(std::string_view(rng)); })
+        | std::views::filter([](auto&& line) { return minifi::utils::string::startsWith(line, "                                \"type\":"); })
+        | std::ranges::to<std::vector<std::string>>();
     const auto num_types = types_in_heartbeat.size();
-    types_in_heartbeat |= ranges::actions::sort | ranges::actions::unique;
+    std::ranges::sort(types_in_heartbeat);
+    const auto duplicates = std::ranges::unique(types_in_heartbeat);
+    types_in_heartbeat.erase(duplicates.begin(), duplicates.end());
     const auto num_distinct_types = types_in_heartbeat.size();
     REQUIRE(num_types == num_distinct_types);
   }

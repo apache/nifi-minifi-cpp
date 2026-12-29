@@ -25,9 +25,6 @@
 #include "minifi-cpp/utils/gsl.h"
 #include "utils/span.h"
 #include "utils/meta/detected.h"
-#include "range/v3/view/transform.hpp"
-#include "range/v3/range/conversion.hpp"
-#include "range/v3/view/join.hpp"
 #include "ParsingErrors.h"
 
 // libc++ doesn't define operator<=> on strings, and apparently the operator rewrite rules don't automagically make one
@@ -226,10 +223,13 @@ inline auto join(Separator&& separator, Container&& container, Projection&& proj
     else if constexpr (std::is_convertible_v<Separator, std::wstring_view>) { return std::wstring_view{separator}; }
   }();
 
-  return container
-      | ranges::views::transform(projection)
-      | ranges::views::join(separator_view)
-      | ranges::to<std::basic_string>();
+  std::basic_string<typename decltype(separator_view)::value_type> result;
+  for (bool first = true; auto&& element : container) {
+    if (!first) { result.append(separator_view); }
+    first = false;
+    result.append(std::invoke(projection, element));
+  }
+  return result;
 }
 
 template<typename Separator, typename Container>

@@ -78,7 +78,7 @@ class StaticClassType {
       getClassLoader().unregisterClass(construction_name);
     }
   }
-#if defined(__GNUC__) || defined(__GNUG__)
+#if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wdangling-reference"
 #endif
@@ -86,7 +86,7 @@ class StaticClassType {
     static const StaticClassType instance(name, construction_names);
     return instance;
   }
-#if defined(__GNUC__) || defined(__GNUG__)
+#if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic pop
 #endif
 

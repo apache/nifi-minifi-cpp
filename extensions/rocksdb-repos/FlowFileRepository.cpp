@@ -296,7 +296,7 @@ bool FlowFileRepository::stop() {
 }
 
 void FlowFileRepository::store(std::vector<std::shared_ptr<core::FlowFile>> flow_files) {
-  gsl_Expects(ranges::all_of(flow_files, &FlowFile::isStored));
+  gsl_Expects(std::ranges::all_of(flow_files, &FlowFile::isStored));
   // pass, flowfiles are already persisted in the repository
 }
 

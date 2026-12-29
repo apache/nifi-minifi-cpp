@@ -2,11 +2,11 @@
 // SPDX-FileCopyrightText: See the NOTICE file distributed with this work for additional information regarding copyright ownership
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 
+#include <ranges>
 #include <string>
 #include <filesystem>
 
 #include "LuaScriptExecutor.h"
-#include "range/v3/range/conversion.hpp"
 #include "core/Resource.h"
 
 namespace org::apache::nifi::minifi::extensions::lua {
@@ -18,7 +18,7 @@ void LuaScriptExecutor::onTrigger(core::ProcessContext& context, core::ProcessSe
   gsl_Expects(std::holds_alternative<std::filesystem::path>(script_to_run_) || std::holds_alternative<std::string>(script_to_run_));
 
   if (module_directory_) {
-    lua_script_engine->setModulePaths(utils::string::splitAndTrimRemovingEmpty(*module_directory_, ",") | ranges::to<std::vector<std::filesystem::path>>());
+    lua_script_engine->setModulePaths(utils::string::splitAndTrimRemovingEmpty(*module_directory_, ",") | std::ranges::to<std::vector<std::filesystem::path>>());
   }
 
   if (std::holds_alternative<std::filesystem::path>(script_to_run_))

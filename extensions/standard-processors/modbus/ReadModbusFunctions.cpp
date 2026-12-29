@@ -4,7 +4,7 @@
 
 #include "ReadModbusFunctions.h"
 
-#include <range/v3/view/drop.hpp>
+#include <ranges>
 
 namespace org::apache::nifi::minifi::modbus {
 
@@ -14,11 +14,11 @@ std::vector<std::byte> ReadModbusFunction::requestBytes() const {
   const auto length = gsl::narrow<uint16_t>(pdu.size() + 1);
 
   std::vector<std::byte> request;
-  ranges::copy(toBytes(transaction_id_), std::back_inserter(request));
-  ranges::copy(modbus_service_protocol_identifier, std::back_inserter(request));
-  ranges::copy(toBytes(length), std::back_inserter(request));
+  std::ranges::copy(toBytes(transaction_id_), std::back_inserter(request));
+  std::ranges::copy(modbus_service_protocol_identifier, std::back_inserter(request));
+  std::ranges::copy(toBytes(length), std::back_inserter(request));
   request.push_back(std::byte{unit_id_});
-  ranges::copy(pdu, std::back_inserter(request));
+  std::ranges::copy(pdu, std::back_inserter(request));
   return request;
 }
 
@@ -50,8 +50,8 @@ std::vector<std::byte> ReadModbusFunction::requestBytes() const {
   std::array<std::byte, 5> result{};
   result[0] = getFunctionCode();
 
-  ranges::copy(toBytes(starting_address_), (result | ranges::views::drop(1) | ranges::views::take(2)).begin());
-  ranges::copy(toBytes(number_of_points_), (result | ranges::views::drop(3) | ranges::views::take(2)).begin());
+  std::ranges::copy(toBytes(starting_address_), (result | std::views::drop(1) | std::views::take(2)).begin());
+  std::ranges::copy(toBytes(number_of_points_), (result | std::views::drop(3) | std::views::take(2)).begin());
   return result;
 }
 

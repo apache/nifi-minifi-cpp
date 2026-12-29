@@ -176,7 +176,7 @@ std::shared_ptr<internal::LoggerNamespace> LoggerConfiguration::initialize_names
     if (!logger_properties->getString(appender_key, appender_type)) {
       appender_type = "stderr";
     }
-    ranges::transform(appender_type, appender_type.begin(), ::tolower);
+    std::ranges::transform(appender_type, appender_type.begin(), ::tolower);
 
     if ("nullappender" == appender_type || "null appender" == appender_type || "null" == appender_type) {
       sink_map[appender_name] = std::make_shared<spdlog::sinks::null_sink_st>();
@@ -271,7 +271,7 @@ void LoggerConfiguration::setupSpdLogger(const std::lock_guard<std::mutex>&,
     if (child_pair == current_namespace->children.end()) {
       break;
     }
-    ranges::copy(current_namespace->exported_sinks, std::back_inserter(inherited_sinks));
+    std::ranges::copy(current_namespace->exported_sinks, std::back_inserter(inherited_sinks));
 
     current_namespace = child_pair->second;
     if (!current_namespace->sinks.empty()) {
@@ -282,7 +282,7 @@ void LoggerConfiguration::setupSpdLogger(const std::lock_guard<std::mutex>&,
     }
     current_namespace_str += "::";
   }
-  ranges::copy(inherited_sinks, std::back_inserter(sinks));
+  std::ranges::copy(inherited_sinks, std::back_inserter(sinks));
   spd_logger->sinks() = sinks;
   spd_logger->set_level(level);
   spd_logger->set_formatter(formatter->clone());

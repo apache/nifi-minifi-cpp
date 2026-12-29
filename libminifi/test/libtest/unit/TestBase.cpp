@@ -6,6 +6,7 @@
 
 #include <map>
 #include <memory>
+#include <ranges>
 #include <set>
 #include <sstream>
 #include <utility>
@@ -705,7 +706,7 @@ std::vector<std::byte> TestPlan::getContentAsBytes(const core::FlowFile& flow_fi
   const auto content_stream = content_repo_->read(*content_claim);
   const auto output_stream = std::make_shared<minifi::io::BufferStream>();
   minifi::internal::pipe(*content_stream, *output_stream);
-  return ranges::to<std::vector>(output_stream->getBuffer());
+  return std::ranges::to<std::vector>(output_stream->getBuffer());
 }
 
 std::string TestPlan::getContent(const minifi::core::FlowFile& file) const {

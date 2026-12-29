@@ -4,7 +4,7 @@
 
 #include "DefaultLlamaContext.h"
 
-#include <range/v3/all.hpp>
+#include <ranges>
 
 #include "minifi-cpp/Exception.h"
 #include "fmt/format.h"
@@ -174,7 +174,7 @@ std::expected<llama_pos, std::string> DefaultLlamaContext::tokenizeAndDecodeMult
     .parse_special = true,
   };
   unique_mtmd_input_chunks_ptr chunks{mtmd_input_chunks_init()};
-  auto bitmap_c_ptrs = bitmaps | ranges::views::transform([] (auto& ptr) {return static_cast<const mtmd_bitmap*>(ptr.get());}) | ranges::to<std::vector>();
+  auto bitmap_c_ptrs = bitmaps | std::views::transform([] (auto& ptr) {return static_cast<const mtmd_bitmap*>(ptr.get());}) | std::ranges::to<std::vector>();
   auto tokenized = mtmd_tokenize(multimodal_ctx_, chunks.get(), &inp_txt, bitmap_c_ptrs.data(), bitmap_c_ptrs.size());
   if (tokenized != 0) {
     throw Exception(PROCESSOR_EXCEPTION, fmt::format("Failed to tokenize multimodal prompt, error: {}", tokenized));

@@ -3,6 +3,7 @@
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 #include "core/Processor.h"
 
+#include <algorithm>
 #include <ctime>
 #include <cctype>
 
@@ -21,7 +22,6 @@
 #include "minifi-cpp/core/ProcessSessionFactory.h"
 #include "minifi-cpp/utils/gsl.h"
 #include "core/ProcessSession.h"
-#include "range/v3/algorithm/any_of.hpp"
 #include "fmt/format.h"
 #include "minifi-cpp/Exception.h"
 
@@ -247,13 +247,13 @@ bool Processor::partOfCycle(Connection* conn) {
 }
 
 bool Processor::isThrottledByBackpressure() const {
-  bool isThrottledByOutgoing = ranges::any_of(outgoing_connections_, [](auto& name_connection_set_pair) {
-    return ranges::any_of(name_connection_set_pair.second, [](auto& connectable) {
+  bool isThrottledByOutgoing = std::ranges::any_of(outgoing_connections_, [](auto& name_connection_set_pair) {
+    return std::ranges::any_of(name_connection_set_pair.second, [](auto& connectable) {
       auto connection = dynamic_cast<Connection*>(connectable);
       return connection && connection->backpressureThresholdReached();
     });
   });
-  bool isForcedByIncomingCycle = ranges::any_of(incoming_connections_, [](auto& connectable) {
+  bool isForcedByIncomingCycle = std::ranges::any_of(incoming_connections_, [](auto& connectable) {
     auto connection = dynamic_cast<Connection*>(connectable);
     return connection && partOfCycle(connection) && connection->backpressureThresholdReached();
   });

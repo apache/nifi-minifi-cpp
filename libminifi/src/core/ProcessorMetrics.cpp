@@ -3,10 +3,11 @@
 // SPDX-FileContributor: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements
 #include "core/ProcessorMetrics.h"
 
+#include <algorithm>
+
 #include "core/Processor.h"
 #include "core/state/Value.h"
 #include "minifi-cpp/utils/gsl.h"
-#include "range/v3/numeric/accumulate.hpp"
 
 using namespace std::literals::chrono_literals;
 
@@ -150,7 +151,7 @@ ValueType ProcessorMetrics::Averager<ValueType>::getAverage() const {
   if (values_.empty()) {
     return {};
   }
-  return ranges::accumulate(values_, ValueType{}) / values_.size();
+  return std::ranges::fold_left(values_, ValueType{}, std::plus{}) / values_.size();
 }
 
 template<typename ValueType>

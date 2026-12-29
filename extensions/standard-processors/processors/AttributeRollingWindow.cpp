@@ -4,6 +4,7 @@
 #include "AttributeRollingWindow.h"
 #include <algorithm>
 #include <numeric>
+#include <ranges>
 #include "fmt/format.h"
 #include "minifi-cpp/core/ProcessContext.h"
 #include "core/ProcessSession.h"
@@ -66,7 +67,7 @@ void AttributeRollingWindow::onTrigger(core::ProcessContext& context, core::Proc
     return state_.getEntries();
   }();
   const auto sorted_values = [&state_copy] {
-    auto values = state_copy | ranges::views::transform(&decltype(state_)::Entry::value) | ranges::to<std::vector>;
+    auto values = state_copy | std::views::transform(&decltype(state_)::Entry::value) | std::ranges::to<std::vector>();
     std::sort(std::begin(values), std::end(values));
     return values;
   }();
