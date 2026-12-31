@@ -237,7 +237,7 @@ inline auto join(Separator&& separator, Container&& container) {
 
 template<typename Separator, typename Container>
 inline auto join(Separator&& separator, Container&& container) {
-  return join(separator, container, [](auto x) { return x; });  // std::identity is not supported by AppleClang 13
+  return join(separator, container, std::identity{});
 }
 
 /**
