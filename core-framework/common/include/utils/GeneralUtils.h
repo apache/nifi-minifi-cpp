@@ -66,10 +66,6 @@ struct EnableSharedFromThis : virtual std::enable_shared_from_this<EnableSharedF
   }
 };
 
-// utilities to define single expression functions with proper noexcept and a decltype-ed return type (like decltype(auto) since C++14)
-#define MINIFICPP_UTIL_DEDUCED(...) noexcept(noexcept(__VA_ARGS__)) -> decltype(__VA_ARGS__) { return __VA_ARGS__; }
-#define MINIFICPP_UTIL_DEDUCED_CONDITIONAL(condition, ...) noexcept(noexcept(__VA_ARGS__)) -> typename std::enable_if<(condition), decltype(__VA_ARGS__)>::type { return __VA_ARGS__; }
-
 namespace detail {
 struct dereference_t {
   template<typename T, typename = std::enable_if_t<is_not_null_v<std::decay_t<T>>>>
