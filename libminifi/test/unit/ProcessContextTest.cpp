@@ -5,22 +5,22 @@
 #include "unit/Catch.h"
 #include "minifi-cpp/core/ProcessContext.h"
 #include "minifi-cpp/core/FlowFile.h"
-#include "utils/meta/detected.h"
 
 namespace org::apache::nifi::minifi {
 
 template<typename... Args>
-using getProperty_compiles = decltype(std::declval<core::ProcessContext>().getProperty(std::declval<Args>()...));
+concept getProperty_compiles = requires { std::declval<core::ProcessContext>().getProperty(std::declval<Args>()...); };  // NOLINT(readability/braces)
 
 TEST_CASE("ProcessContextTest") {
-  STATIC_REQUIRE_FALSE(utils::meta::is_detected_v<getProperty_compiles, std::string, const core::FlowFile&>);
-  STATIC_REQUIRE_FALSE(utils::meta::is_detected_v<getProperty_compiles, std::string, const std::shared_ptr<core::FlowFile>&>);
-  STATIC_REQUIRE_FALSE(utils::meta::is_detected_v<getProperty_compiles, std::string, core::FlowFile&>);
-  STATIC_REQUIRE_FALSE(utils::meta::is_detected_v<getProperty_compiles, std::string, std::shared_ptr<core::FlowFile>>);
-  STATIC_REQUIRE_FALSE(utils::meta::is_detected_v<getProperty_compiles, const char*, const core::FlowFile&>);
-  STATIC_REQUIRE_FALSE(utils::meta::is_detected_v<getProperty_compiles, const char*, const std::shared_ptr<core::FlowFile>&>);
-  STATIC_REQUIRE_FALSE(utils::meta::is_detected_v<getProperty_compiles, const char*, core::FlowFile&>);
-  STATIC_REQUIRE_FALSE(utils::meta::is_detected_v<getProperty_compiles, const char*, std::shared_ptr<core::FlowFile>>);
+  STATIC_REQUIRE(getProperty_compiles<std::string, const core::FlowFile*>);
+  STATIC_REQUIRE_FALSE(getProperty_compiles<std::string, const core::FlowFile&>);
+  STATIC_REQUIRE_FALSE(getProperty_compiles<std::string, const std::shared_ptr<core::FlowFile>&>);
+  STATIC_REQUIRE_FALSE(getProperty_compiles<std::string, core::FlowFile&>);
+  STATIC_REQUIRE_FALSE(getProperty_compiles<std::string, std::shared_ptr<core::FlowFile>>);
+  STATIC_REQUIRE_FALSE(getProperty_compiles<const char*, const core::FlowFile&>);
+  STATIC_REQUIRE_FALSE(getProperty_compiles<const char*, const std::shared_ptr<core::FlowFile>&>);
+  STATIC_REQUIRE_FALSE(getProperty_compiles<const char*, core::FlowFile&>);
+  STATIC_REQUIRE_FALSE(getProperty_compiles<const char*, std::shared_ptr<core::FlowFile>>);
 }
 
 

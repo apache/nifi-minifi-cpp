@@ -7,7 +7,6 @@
 #include <string>
 #include <memory>
 
-#include "utils/meta/detected.h"
 
 namespace org::apache::nifi::minifi {
 namespace detail {
