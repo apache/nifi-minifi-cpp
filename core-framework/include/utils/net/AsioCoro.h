@@ -24,18 +24,9 @@ namespace org::apache::nifi::minifi::utils::net {
 
 constexpr auto use_nothrow_awaitable = asio::as_tuple(asio::use_awaitable);
 
-#if defined(__GNUC__) && __GNUC__ < 11
-// [coroutines] unexpected 'warning: statement has no effect [-Wunused-value]'
-// https://gcc.gnu.org/bugzilla/show_bug.cgi?id=96749
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wunused-value"
-#endif  // defined(__GNUC__) && __GNUC__ < 11
 inline asio::awaitable<void> async_wait(asio::steady_timer& timer) {
   co_await timer.async_wait(utils::net::use_nothrow_awaitable);
 }
-#if defined(__GNUC__) && __GNUC__ < 11
-#pragma GCC diagnostic pop
-#endif  // defined(__GNUC__) && __GNUC__ < 11
 
 inline asio::awaitable<void> async_wait(std::chrono::steady_clock::duration duration) {
   asio::steady_timer timer(co_await asio::this_coro::executor);  // NOLINT

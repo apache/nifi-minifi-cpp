@@ -66,10 +66,6 @@ struct EnableSharedFromThis : virtual std::enable_shared_from_this<EnableSharedF
   }
 };
 
-// utilities to define single expression functions with proper noexcept and a decltype-ed return type (like decltype(auto) since C++14)
-#define MINIFICPP_UTIL_DEDUCED(...) noexcept(noexcept(__VA_ARGS__)) -> decltype(__VA_ARGS__) { return __VA_ARGS__; }
-#define MINIFICPP_UTIL_DEDUCED_CONDITIONAL(condition, ...) noexcept(noexcept(__VA_ARGS__)) -> typename std::enable_if<(condition), decltype(__VA_ARGS__)>::type { return __VA_ARGS__; }
-
 namespace detail {
 struct dereference_t {
   template<typename T, typename = std::enable_if_t<is_not_null_v<std::decay_t<T>>>>
@@ -84,21 +80,11 @@ struct unsafe_dereference_t {
 constexpr detail::dereference_t dereference{};
 constexpr detail::unsafe_dereference_t unsafe_dereference{};
 
-#if __cpp_lib_remove_cvref >= 201711L
-using std::remove_cvref_t;
-#else
-template<typename T>
-using remove_cvref_t = typename std::remove_cv<typename std::remove_reference<T>::type>::type;
-#endif
-
 inline constexpr bool implies(bool a, bool b) noexcept { return !a || b; }
 
 template<typename... Funcs>
 struct overloaded : Funcs... {
   using Funcs::operator()...;
 };
-// deduction guide. Shouldn't be necessary since C++20, but Clang doesn't implement "Class template argument deduction for aggregates" yet
-template<typename... Funcs>
-overloaded(Funcs...) -> overloaded<Funcs...>;
 
 }  // namespace org::apache::nifi::minifi::utils

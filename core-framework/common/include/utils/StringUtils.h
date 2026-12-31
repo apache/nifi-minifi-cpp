@@ -24,20 +24,10 @@
 #include "utils/FailurePolicy.h"
 #include "minifi-cpp/utils/gsl.h"
 #include "utils/span.h"
-#include "utils/meta/detected.h"
 #include "range/v3/view/transform.hpp"
 #include "range/v3/range/conversion.hpp"
 #include "range/v3/view/join.hpp"
 #include "ParsingErrors.h"
-
-// libc++ doesn't define operator<=> on strings, and apparently the operator rewrite rules don't automagically make one
-#if defined(_LIBCPP_VERSION) && _LIBCPP_VERSION < 16000
-#include <compare>
-
-constexpr std::strong_ordering operator<=>(const std::string& lhs, const std::string& rhs) noexcept {
-  return lhs.compare(rhs) <=> 0;
-}
-#endif
 
 namespace org::apache::nifi::minifi::utils {
 
@@ -246,7 +236,7 @@ inline auto join(Separator&& separator, Container&& container) {
 
 template<typename Separator, typename Container>
 inline auto join(Separator&& separator, Container&& container) {
-  return join(separator, container, [](auto x) { return x; });  // std::identity is not supported by AppleClang 13
+  return join(separator, container, std::identity{});
 }
 
 /**

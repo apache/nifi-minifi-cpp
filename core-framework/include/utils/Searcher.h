@@ -7,14 +7,7 @@
 #include <version>
 #include <utility>
 #include <iterator>
-
-#ifdef _LIBCPP_VERSION
 #include <functional>
-#elif __cpp_lib_boyer_moore_searcher < 201603L
-#include <experimental/functional>
-#else
-#include <functional>
-#endif
 
 namespace org::apache::nifi::minifi::utils {
 
@@ -36,15 +29,6 @@ class Searcher {
  private:
   // fallback to default_searcher due to libcxx bug
   std::default_searcher<It, BinaryPredicate> impl_;
-
-#elif __cpp_lib_boyer_moore_searcher < 201603L
-
- public:
-  Searcher(It begin, It end, Hash hash = {}, BinaryPredicate pred = {})
-      : impl_(std::move(begin), std::move(end), std::move(hash), std::move(pred)) {}
-
- private:
-  std::experimental::boyer_moore_searcher<It, Hash, BinaryPredicate> impl_;
 
 #else
 
