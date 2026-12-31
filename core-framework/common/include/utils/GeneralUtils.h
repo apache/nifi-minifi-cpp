@@ -84,13 +84,6 @@ struct unsafe_dereference_t {
 constexpr detail::dereference_t dereference{};
 constexpr detail::unsafe_dereference_t unsafe_dereference{};
 
-#if __cpp_lib_remove_cvref >= 201711L
-using std::remove_cvref_t;
-#else
-template<typename T>
-using remove_cvref_t = typename std::remove_cv<typename std::remove_reference<T>::type>::type;
-#endif
-
 inline constexpr bool implies(bool a, bool b) noexcept { return !a || b; }
 
 template<typename... Funcs>
