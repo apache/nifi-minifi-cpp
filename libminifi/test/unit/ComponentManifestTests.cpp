@@ -104,6 +104,7 @@ class ExampleReportingTask : public core::reporting::ReportingTaskBase {
       .isRequired(true)
       .build();
   static constexpr auto Properties = std::to_array<core::PropertyReference>({ExampleProperty});
+  static constexpr bool SupportsDynamicProperties = false;
 
   void initialize() override {
     setSupportedProperties(Properties);

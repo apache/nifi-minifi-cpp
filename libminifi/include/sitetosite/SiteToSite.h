@@ -4,6 +4,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -305,6 +306,15 @@ class SiteToSiteClientConfiguration {
     return port_id_;
   }
 
+  // The name the remote instance gives the port, if it is known.
+  void setPortName(std::optional<std::string> port_name) {
+    port_name_ = std::move(port_name);
+  }
+
+  const std::optional<std::string>& getPortName() const {
+    return port_name_;
+  }
+
   const std::string& getHost() const {
     return host_;
   }
@@ -387,6 +397,7 @@ class SiteToSiteClientConfiguration {
 
  private:
   utils::Identifier port_id_;
+  std::optional<std::string> port_name_;
   std::string host_;
   uint16_t port_;
   ClientType client_type_;
